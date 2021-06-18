@@ -1,0 +1,91 @@
+* {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  overflow-y: hidden;
+  overflow-x: hidden;
+  cursor: none;
+  background-color: black;
+}
+
+#logo_principal {
+  max-width: 100%;
+  width: 100%;
+  height: auto;
+}
+
+#modalForm {
+  position: absolute;
+  z-index: 99;
+  left: calc(50% - 145px);
+  top: 40%;
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+  max-width: 250px;
+  width: 250px;
+  padding: 10px 20px;
+  background-color: rgb(236, 236, 236);
+  border-radius: 5px;
+}
+
+#formInput {
+  margin: 10px 0;
+  font-size: 16px;
+  padding: 3px;
+  border: none;
+  border-radius: 2px;
+}
+
+#formInput:focus {
+  outline: none;
+}
+
+#formInput:hover {
+  outline: none;
+  border: none;
+}
+
+#formBtn {
+  max-width: 80px;
+  margin: auto;
+  color: white;
+  background-color: rgb(86, 86, 255);
+  padding: 5px 10px;
+  border-radius: 2px;
+  border: none;
+  cursor: pointer;
+}
+
+#blur {
+  background-color: rgba(0, 0, 0, 0.705);
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  left: 0;
+  top: 0;
+}
+
+#errorMsg {
+  color: red;
+  margin-top: 15px;
+}
+
+#player-video,
+#player-img {
+  width: 100%;
+  height: 100%;
+  position: fixed;
+  object-fit: fill;
+}
+
+#player-iframe {
+  border: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}

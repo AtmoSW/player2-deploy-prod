@@ -1,0 +1,101 @@
+const axios = require('axios');
+const { orderPlaylist, orderMedias } = require('../utils/playlist/orderPlaylist');
+const { insertDataInJson } = require('../utils/playlist/playlistDataConverter');
+const { verifyDate } = require('../utils/verifyDate');
+const { errorLog, infoLog } = require('../utils/loggers');
+const { prioritaryMedias } = require('../utils/playlist/prioritaryMedias');
+const { getConfigKey } = require('../../config/getConfigKey');
+
+const playlistData = async (hash) => {
+  try {
+    const playlistEndpoint = await getConfigKey('playlistEndpoint');
+    const playlistEndpointWithHash = `${playlistEndpoint}/${hash}`;
+
+    const response = await axios.get(playlistEndpointWithHash);
+    const { data } = response;
+    const { grade } = data;
+    const { prioritario } = data;
+
+    if (prioritario) {
+      prioritaryMedias(prioritario);
+    }
+    await insertDataInJson(data);
+
+    const conteudos = [];
+    for (const conteudo of grade) {
+      conteudos.push(conteudo);
+    }
+
+    const sequence = {
+      itens: [],
+      contents: 0,
+    };
+    const noticia = {
+      itens: [],
+      contents: 0,
+    };
+
+    conteudos.forEach((conteudo) => {
+      const { itens } = data.conteudo[conteudo.nome];
+
+      if (!Array.isArray(itens) || itens.length === 0) return;
+
+      const filteredItens = itens.filter((item) => {
+        const isDateInRange = verifyDate(item.inicio, item.fim);
+        return isDateInRange && !item.arquivo.includes('.swf') && item.arquivo !== '';
+      });
+
+      if (conteudo.id_tipo_conteudo === '1' || conteudo.id_tipo_conteudo === '2') {
+        sequence.contents += 1;
+        for (const item of sequence.itens) {
+          if (item.name === conteudo.nome) {
+            item.qtd += 1;
+            return;
+          }
+        }
+        sequence.itens.push({
+          medias: filteredItens,
+          qtd: 1,
+          name: conteudo.nome,
+        });
+      } else if (conteudo.id_tipo_conteudo === '4') {
+        noticia.contents += 1;
+        for (const item of noticia.itens) {
+          if (item.name === conteudo.nome) {
+            item.qtd += 1;
+            return;
+          }
+        }
+        noticia.itens.push({
+          medias: filteredItens,
+          qtd: 1,
+          name: conteudo.nome,
+        });
+      }
+    });
+    // Se tiver apenas noticias na grade, retorna as noticias
+    if (sequence.itens.length === 0 && noticia.itens.length > 0) {
+      infoLog('Só existem notícias na grade');
+      const orderedMedias = orderMedias(noticia);
+      return orderedMedias;
+    }
+
+    // Se tiver apenas a sequencia na grade, retorna a sequencia
+    if (noticia.itens.length === 0 && sequence.itens.length > 0) {
+      infoLog('Só existem mídias que rodam em sequencia na grade');
+      const orderedMedias = orderMedias(sequence);
+      return orderedMedias;
+    }
+
+    sequence.itens = orderMedias(sequence);
+    noticia.itens = orderMedias(noticia);
+    const result = orderPlaylist(sequence, noticia);
+    infoLog('Existem mídias que rodam em sequencia e também noticias na grade');
+    return result;
+  } catch (e) {
+    errorLog(`Erro ao tentar recuperar a duração das mídias: ${e.message}`);
+    throw new Error(`Erro ao tentar recuperar a duração das mídias: ${e.message}`);
+  }
+};
+
+module.exports = { playlistData };

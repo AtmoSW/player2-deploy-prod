@@ -1,0 +1,155 @@
+/* eslint-disable prefer-const */
+const home = require('os').homedir();
+const fs = require('fs');
+const { readFileAsJson } = require('./utils/readFileAsJson');
+const { verifyHash } = require('./utils/verifyHash');
+const { errorLog } = require('./utils/loggers');
+
+const configPath = `${home}/.playerv2/config/config.json`;
+
+// ! Videos
+const videosAReproduzir = [];
+
+const getVideos = () => videosAReproduzir;
+
+const insertVideo = (video) => videosAReproduzir.push(video);
+
+// ! Hash
+let hash = '';
+
+const getHash = () => hash;
+
+const setHash = (newHash) => {
+  hash = newHash;
+};
+
+const getInitialHash = async () => {
+  const fileExists = fs.existsSync(configPath);
+
+  if (!fileExists) {
+    return null;
+  }
+
+  try {
+    const fileJson = await readFileAsJson(configPath);
+    const file = JSON.parse(fileJson);
+    const initialHash = file.hash;
+    setHash(initialHash);
+
+    const hashRequest = await verifyHash(hash);
+    if (hashRequest === 401 || hashRequest === 403) return null;
+
+    return initialHash;
+  } catch (e) {
+    errorLog('Erro ao tentar recuperar o hash');
+    return null;
+  }
+};
+
+const saveHash = async (newHash) => {
+  const hashObj = { hash: newHash };
+
+  const hashRequest = await verifyHash(newHash);
+
+  if (hashRequest === 200) {
+    fs.writeFileSync(configPath, JSON.stringify(hashObj), (err) => {
+      if (err) {
+        throw err;
+      }
+      console.log('Hash salvo');
+    });
+    hash = newHash;
+    return true;
+  }
+
+  const errorMsg = document.querySelector('#errorMsg');
+  if (hashRequest === 401 || hashRequest === 403) {
+    errorMsg.innerHTML = 'Hash inválido!';
+  } else if (hashRequest === 500) {
+    errorMsg.innerHTML = 'Ocorreu um erro inesperado, tente novamente mais tarde!';
+  }
+  return false;
+};
+
+// ! playlist array
+let playlist = [];
+
+const getPlaylist = () => [...playlist];
+
+const pushElementPlaylist = (obj) => playlist.push(obj);
+
+const setPlaylist = (newPlaylist) => {
+  playlist = newPlaylist;
+};
+
+let playlistIndex = 0;
+
+const getPlaylistIndex = () => playlistIndex;
+
+const setPlaylistIndex = (index) => {
+  playlistIndex = index;
+};
+
+let playlistIsUpdated = false;
+
+const getPlaylistIsUpdated = () => playlistIsUpdated;
+
+const setPlaylistIsUpdated = (bool) => {
+  playlistIsUpdated = bool;
+};
+
+let skipMedia = false;
+
+const getSkipMedia = () => skipMedia;
+
+const setSkipMedia = (bool) => {
+  skipMedia = bool;
+};
+
+// Prioritary playlist
+const prioritaryPlaylist = [];
+
+const getPrioritaryPlaylist = () => prioritaryPlaylist;
+
+const pushElementPrioritaryPlaylist = (obj) => prioritaryPlaylist.push(obj);
+
+let prioritaryMedia = {};
+
+const getPrioritaryMedia = () => prioritaryMedia;
+
+const setPrioritaryMedia = (obj) => {
+  prioritaryMedia = obj;
+};
+
+let runPrioritaryPlaylist = false;
+
+const getRunPrioritaryPlaylist = () => runPrioritaryPlaylist;
+
+const setRunPrioritaryPlaylist = (bool) => {
+  runPrioritaryPlaylist = bool;
+};
+
+module.exports = {
+  hash,
+  getVideos,
+  insertVideo,
+  getHash,
+  setHash,
+  saveHash,
+  getInitialHash,
+  getPlaylist,
+  pushElementPlaylist,
+  setPlaylist,
+  getPlaylistIndex,
+  setPlaylistIndex,
+  getPlaylistIsUpdated,
+  setPlaylistIsUpdated,
+  getSkipMedia,
+  setSkipMedia,
+  getPrioritaryPlaylist,
+  pushElementPrioritaryPlaylist,
+  getRunPrioritaryPlaylist,
+  setRunPrioritaryPlaylist,
+  getPrioritaryMedia,
+  setPrioritaryMedia,
+};

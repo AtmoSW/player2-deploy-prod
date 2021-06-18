@@ -1,0 +1,50 @@
+const { setSkipMedia } = require('../../globalState');
+const { errorLog } = require('../loggers');
+const { isTemplateWithWebcam, isWebcamEnabled } = require('../checkWebcam');
+
+const removeElement = (id) => {
+  const element = document.querySelector(`#player-${id}`);
+
+  if (element !== null) {
+    element.remove();
+  }
+};
+
+const createElement = async (tag, src) => {
+  try {
+    const section = document.querySelector('section');
+    const element = document.createElement(tag);
+    element.setAttribute('id', `player-${tag}`);
+
+    element.src = src;
+
+    if (tag === 'iframe') {
+      const srcWithoutQueryString = src.split('?')[0];
+      const templateWithWebcam = await isTemplateWithWebcam(srcWithoutQueryString);
+      const webcamEnabled = await isWebcamEnabled();
+
+      // Se o template conter webcam e o pc não tiver webcam, pula pra próxima mídia
+      if (templateWithWebcam && !webcamEnabled) {
+        throw new Error('Webcam is not enabled');
+      }
+    }
+
+    if (tag === 'video' || tag === 'audio') {
+      element.load();
+      await element.play();
+    }
+
+    section.appendChild(element);
+
+    return element;
+  } catch (e) {
+    errorLog(`Erro ao tentar criar o elemento: ${e.message}`);
+    setSkipMedia(true);
+    throw new Error(e);
+  }
+};
+
+module.exports = {
+  createElement,
+  removeElement,
+};

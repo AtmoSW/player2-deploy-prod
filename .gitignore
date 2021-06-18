@@ -1,0 +1,8 @@
+node_modules/
+.idea/
+dist/
+yarn.lock
+log.txt
+out/
+builds/
+player-winstaller/

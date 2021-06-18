@@ -1,0 +1,97 @@
+{
+  "name": "ds2",
+  "version": "2.10.99",
+  "productName": "DS Player II",
+  "description": "Player de Digital Signage Atmo Digital",
+  "product": "DSPlayer2",
+  "title": "DS Player 2",
+  "main": "./src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "builder": "electron-builder --ia32",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --linux --c.productName=DSPlayer2 && node ./scripts/createLinuxInstaller.js",
+    "dist:ubuntu16": "electron-builder --linux --c.productName=DSPlayer2 && python3 ./scripts/createLinuxInstaller.py",
+    "publish": "build -p always"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AtmoSW/player2.git"
+  },
+  "author": {
+    "name": "SoftWrap",
+    "email": "contato@softwrap.com.br"
+  },
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/AtmoSW/player2/issues"
+  },
+  "homepage": "https://github.com/AtmoSW/player2#readme",
+  "devDependencies": {
+    "@types/form-data": "^2.5.0",
+    "cross-var": "^1.1.0",
+    "electron": "^11.2.3",
+    "electron-builder": "^22.9.1",
+    "electron-packager": "^15.2.0",
+    "electron-winstaller": "^5.0.0",
+    "eslint": "^7.19.0",
+    "eslint-config-airbnb-base": "^14.2.1",
+    "eslint-plugin-import": "^2.22.1"
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.2",
+    "auto-launch": "^5.0.5",
+    "axios": "^0.21.1",
+    "electron-is-dev": "^2.0.0",
+    "electron-squirrel-startup": "^1.0.0",
+    "electron-updater": "^4.3.8",
+    "form-data": "^4.0.0",
+    "jimp": "^0.16.1",
+    "md5-file": "^5.0.0",
+    "mousetrap": "^1.6.5",
+    "node-cron": "^2.0.3",
+    "rimraf": "^2.7.1",
+    "systeminformation": "^5.2.4",
+    "windows-shortcuts": "^0.1.6",
+    "winston": "^3.3.3"
+  },
+  "build": {
+    "appId": "br.com.softwrap.Atmo.Player2",
+    "extraFiles": [
+      "remove-files-desktop.bat",
+      "remove-trusted.reg",
+      "turn-off-monitor.bat",
+      "turn-on-monitor.bat"
+    ],
+    "publish": {
+      "provider": "github",
+      "owner": "AtmoSW",
+      "repo": "player2-deploy-prod",
+      "private": false,
+      "releaseType": "release"
+    },
+    "productName": "DS Player 2",
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "verifyUpdateCodeSignature": "false",
+      "icon": "./src/img/logo_atmo_256_transparente.ico"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "./src/img/logo_atmo.png",
+      "artifactName": "DSPlayer2.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "differentialPackage": false,
+      "menuCategory": true
+    }
+  }
+}
