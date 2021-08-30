@@ -7,8 +7,8 @@ const { recordAudio } = require('./recordMicrophone');
 const { infosys } = require('./infosys');
 const { infoLog } = require('../utils/loggers');
 
-const relaunchAppJob = () => {
-  const cronString = getConfigKey('relaunchAppJobCronString') ?? '0 0 * * *';
+const relaunchAppJob = async () => {
+  const cronString = await getConfigKey('relaunchAppJobCronString') ?? '0 0 * * *';
   infoLog(`Job agendado - ${cronString}`);
 
   cron.schedule(cronString, () => {
@@ -63,7 +63,7 @@ const startJobs = async () => {
   await screenshot();
   await checkNewMedias();
   // await recordWebcamJob();
-  relaunchAppJob();
+  await relaunchAppJob();
   // await recordVideoJob();
   // await infosysJob();
   // await recordAudioJob();

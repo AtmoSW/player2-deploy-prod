@@ -1,18 +1,18 @@
 {
   "listaCacheEndpoint": "http://atmomidia.com/publicador/operacao/lista_cache",
   "playlistEndpoint": "http://atmomidia.com/publicador/operacao/playlist",
-  "checkCommandsEndpoint": "http://api.newpublisher.atmodigital.com/publicador/maquinas/comandos",
+  "checkCommandsEndpoint": "https://api.publicador.atmodigital.com/publicador/maquinas/comandos",
   "screenshotEndpoint": "http://atmomidia.com/publicador/operacao/upload_screenshot",
   "screenshotTime": 300000,
-  "recordWebcamEndpoint": "http://api.newpublisher.atmodigital.com/publicador/playlist/operacao/upload/video",
+  "recordWebcamEndpoint": "https://api.publicador.atmodigital.com/publicador/playlist/operacao/upload/video",
   "recordWebcamTime": 300000,
-  "recordAudioEndpoint": "http://api.newpublisher.atmodigital.com/publicador/playlist/operacao/upload/audio",
+  "recordAudioEndpoint": "https://api.publicador.atmodigital.com/publicador/playlist/operacao/upload/audio",
   "recordAudioTime": 300000,
-  "recordVideoEndpoint": "http://api.newpublisher.atmodigital.com/publicador/playlist/operacao/upload/video",
+  "recordVideoEndpoint": "https://api.publicador.atmodigital.com/publicador/playlist/operacao/upload/video",
   "recordVideoTime": 300000,
   "checkNewMediasTime": 300000,
   "timeRelaunchApp": 3600000,
-  "infosysEndpoint": "http://api.newpublisher.atmodigital.com/publicador/playlist/operacao/upload/json",
+  "infosysEndpoint": "https://api.publicador.atmodigital.com/publicador/playlist/operacao/upload/json",
   "infosysTime": 1000000,
   "relaunchAppJobCronString":"0 0 * * *"
 }

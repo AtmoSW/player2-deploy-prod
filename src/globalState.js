@@ -6,6 +6,7 @@ const { verifyHash } = require('./utils/verifyHash');
 const { errorLog } = require('./utils/loggers');
 
 const configPath = `${home}/.playerv2/config/config.json`;
+const resolucaoPath = `${home}/.playerv2/config/resolucao.json`;
 
 // ! Videos
 const videosAReproduzir = [];
@@ -22,6 +23,52 @@ const getHash = () => hash;
 const setHash = (newHash) => {
   hash = newHash;
 };
+
+
+const getAltura = async () => {
+  const fileExists = fs.existsSync(resolucaoPath);
+
+  if (!fileExists) {
+    return null;
+  }
+
+  try {
+    const fileJson = await readFileAsJson(resolucaoPath);
+    const file = JSON.parse(fileJson);
+    const altura = file.altura;
+
+    const resolucao = altura;
+   
+   return resolucao;
+   
+  } catch (e) {
+    errorLog('Erro ao tentar recuperar a resolução');
+    return null;
+  }
+}
+
+const getLargura = async () => {
+  const fileExists = fs.existsSync(resolucaoPath);
+
+  if (!fileExists) {
+    return null;
+  }
+
+  try {
+    const fileJson = await readFileAsJson(resolucaoPath);
+    const file = JSON.parse(fileJson);
+    const largura = file.largura;
+
+    const resolucao = largura;
+   
+   
+   return resolucao;
+   
+  } catch (e) {
+    errorLog('Erro ao tentar recuperar a resolução');
+    return null;
+  }
+}
 
 const getInitialHash = async () => {
   const fileExists = fs.existsSync(configPath);
@@ -137,6 +184,8 @@ module.exports = {
   setHash,
   saveHash,
   getInitialHash,
+  getAltura,
+  getLargura,
   getPlaylist,
   pushElementPlaylist,
   setPlaylist,

@@ -17,7 +17,7 @@ const { initialPlaylist } = require('./http/initialPlaylist');
 const { checkNewMedias } = require('./utils/playlist/checkNewMedias');
 const {
   getPlaylist, getPlaylistIndex, getPlaylistIsUpdated, setPlaylistIsUpdated,
-  setPlaylistIndex, getPrioritaryMedia, setHash, getHash,
+  setPlaylistIndex, getPrioritaryMedia, setHash, getHash, getLargura, getAltura,
 } = require('./globalState');
 const { getConfigKey } = require('../config/getConfigKey');
 const { infoLog, errorLog } = require('./utils/loggers');
@@ -34,9 +34,17 @@ autoLauncher.isEnabled().then((isEnabled) => {
 }).catch((e) => console.log(e));
 
 async function createWindow() {
+const largura = await getLargura('resolucao');
+const altura = await getAltura('resolucao');
+
+const numberLargura =  Number(largura)
+const numberAltura =  Number(altura)
+
   mainWindow = new BrowserWindow({
-    width: 800,
-    height: 600,
+    x: 0,
+    y: 0,
+    frame: false,
+    titleBarStyle: 'hidden' ,
     webPreferences: {
       nodeIntegration: true,
     },
@@ -44,8 +52,13 @@ async function createWindow() {
     icon: path.join(__dirname, './img/logo_atmo_256_transparente.png'),
   });
   mainWindow.loadFile('./src/index.html');
-  mainWindow.setFullScreen(true);
-  mainWindow.setMenu(null);
+  if(numberLargura == 0){
+    mainWindow.setSize(1920,1080)
+  }else{
+  mainWindow.setSize(numberLargura,numberAltura)
+  }
+  mainWindow.setFullScreen(false);
+  mainWindow.removeMenu(true);
 
   let devMode = false;
 
@@ -171,7 +184,7 @@ ipcMain.on('screenshot', () => {
       form.append('capture', file, `${timestamp}.jpeg`);
 
       // Verifica se é api nova ou antiga
-      const thumbnailField = screenshotEndpointWithHash.startsWith('http://api.newpublisher.atmodigital.com') ? 'capture_thumbnail' : 'thumb';
+      const thumbnailField = screenshotEndpointWithHash.startsWith('https://api.publicador.atmodigital.com') ? 'capture_thumbnail' : 'thumb';
 
       form.append(thumbnailField, thumbnail, `${timestamp}_thumb.jpeg`);
 

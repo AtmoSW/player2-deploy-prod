@@ -28,17 +28,17 @@ const downloadReferenceFile = async (fileUrl, fileName, type, md5Hash) => {
       const timeInMs = (60 * 5) * 1000;
       const downloadTimeout = setTimeout(() => {
         errorLog('Network error on download');
-        reject(Error('NETWORK_ERROR'));
+        reject(Error('TIMEOUT_ERROR'));
         error = true;
         writer.close();
       }, timeInMs);
 
-      writer.on('error', (err) => {
+      response.data.on('error', (err) => {
         infoLog('Erro ao tentar baixar o arquivo');
         reject(err);
       });
 
-      writer.on('finish', async () => {
+      response.data.on('end', async () => {
         infoLog(`Verificando hash md5 do arquivo ${fileName}`);
         // Verifica MD5
         const isValidMd5 = verificarMd5(md5Hash, filePath);

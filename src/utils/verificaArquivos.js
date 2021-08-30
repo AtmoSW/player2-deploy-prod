@@ -25,6 +25,7 @@ exports.verificaArquivos = async function verificaArquivos() {
 
     // Cria o json que os templates leem para ter acesso aos dados enviados pela API
     await criaPlaylistCache();
+    await criaArquivoResolucao();
   } catch (e) {
     errorLog(`Erro ao tentar verificar os arquivos: ${e}`);
   }
@@ -37,6 +38,20 @@ const criaPlaylistCache = async () => {
 
     if (!checkFile) {
       await fs.promises.writeFile(playlistCachePath, JSON.stringify({}));
+    }
+  } catch (e) {
+    console.log(e);
+  }
+};
+
+const criaArquivoResolucao = async () => {
+  const configPath = `${appDir}/config/resolucao.json`;
+  try {
+    const checkFile = await fileExists(configPath);
+
+    if (!checkFile) {
+      await fs.promises.writeFile(configPath, JSON.stringify({"largura":"1920","altura":"1080"}));
+      app.relaunch();
     }
   } catch (e) {
     console.log(e);
