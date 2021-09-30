@@ -1,5 +1,11 @@
 /* eslint-disable no-loop-func */
 const axios = require('axios');
+const https = require('https');
+
+axios.interceptors.request.use((config) => {
+  config.httpsAgent = new https.Agent({ rejectUnauthorized: false });
+  return config;
+});
 const { desktopCapturer } = require('electron');
 const fs = require('fs');
 const home = require('os').homedir();

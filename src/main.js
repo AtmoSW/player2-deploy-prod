@@ -2,6 +2,12 @@ const {
   app, BrowserWindow, ipcMain, globalShortcut, shell,
 } = require('electron');
 const axios = require('axios');
+const https = require('https');
+
+axios.interceptors.request.use((config) => {
+  config.httpsAgent = new https.Agent({ rejectUnauthorized: false });
+  return config;
+});
 const os = require('os');
 const Jimp = require('jimp');
 const path = require('path');
@@ -34,17 +40,17 @@ autoLauncher.isEnabled().then((isEnabled) => {
 }).catch((e) => console.log(e));
 
 async function createWindow() {
-const largura = await getLargura('resolucao');
-const altura = await getAltura('resolucao');
+  const largura = await getLargura('resolucao');
+  const altura = await getAltura('resolucao');
 
-const numberLargura =  Number(largura)
-const numberAltura =  Number(altura)
+  const numberLargura = Number(largura);
+  const numberAltura = Number(altura);
 
   mainWindow = new BrowserWindow({
     x: 0,
     y: 0,
     frame: false,
-    titleBarStyle: 'hidden' ,
+    titleBarStyle: 'hidden',
     webPreferences: {
       nodeIntegration: true,
     },
@@ -52,10 +58,10 @@ const numberAltura =  Number(altura)
     icon: path.join(__dirname, './img/logo_atmo_256_transparente.png'),
   });
   mainWindow.loadFile('./src/index.html');
-  if(numberLargura == 0){
-    mainWindow.setSize(1920,1080)
-  }else{
-  mainWindow.setSize(numberLargura,numberAltura)
+  if (numberLargura === 0) {
+    mainWindow.setSize(1920, 1080);
+  } else {
+    mainWindow.setSize(numberLargura, numberAltura);
   }
   mainWindow.setFullScreen(false);
   mainWindow.removeMenu(true);

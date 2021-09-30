@@ -1,4 +1,11 @@
 const axios = require('axios');
+const https = require('https');
+
+axios.interceptors.request.use((config) => {
+  config.httpsAgent = new https.Agent({ rejectUnauthorized: false });
+  return config;
+});
+
 const { assignReferenceFiles } = require('../utils/assignReferenceFiles');
 const { errorLog } = require('../utils/loggers');
 const { getConfigKey } = require('../../config/getConfigKey');
