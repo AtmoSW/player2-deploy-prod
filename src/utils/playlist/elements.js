@@ -18,16 +18,16 @@ const createElement = async (tag, src) => {
 
     element.src = src;
 
-    if (tag === 'iframe') {
-      const srcWithoutQueryString = src.split('?')[0];
-      const templateWithWebcam = await isTemplateWithWebcam(srcWithoutQueryString);
-      const webcamEnabled = await isWebcamEnabled();
+    // if (tag === 'iframe') {
+    //   const srcWithoutQueryString = src.split('?')[0];
+    //   const templateWithWebcam = await isTemplateWithWebcam(srcWithoutQueryString);
+    //   const webcamEnabled = await isWebcamEnabled();
 
-      // Se o template conter webcam e o pc não tiver webcam, pula pra próxima mídia
-      if (templateWithWebcam && !webcamEnabled) {
-        throw new Error('Webcam is not enabled');
-      }
-    }
+    //   // Se o template conter webcam e o pc não tiver webcam, pula pra próxima mídia
+    //   if (templateWithWebcam && !webcamEnabled) {
+    //     throw new Error('Webcam is not enabled');
+    //   }
+    // }
 
     if (tag === 'video' || tag === 'audio') {
       element.load();

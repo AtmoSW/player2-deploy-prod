@@ -59,11 +59,12 @@ async function createWindow() {
   });
   mainWindow.loadFile('./src/index.html');
   if (numberLargura === 0) {
-    mainWindow.setSize(1920, 1080);
+    mainWindow.setFullScreen(true);
   } else {
     mainWindow.setSize(numberLargura, numberAltura);
+    mainWindow.setFullScreen(false);
   }
-  mainWindow.setFullScreen(false);
+  
   mainWindow.removeMenu(true);
 
   let devMode = false;

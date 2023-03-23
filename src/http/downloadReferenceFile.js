@@ -22,6 +22,9 @@ const downloadReferenceFile = async (fileUrl, fileName, type, md5Hash) => {
       method: 'GET',
       url: fileUrl,
       responseType: 'stream',
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      }
     });
 
     const writer = fs.createWriteStream(filePath);
@@ -31,7 +34,7 @@ const downloadReferenceFile = async (fileUrl, fileName, type, md5Hash) => {
 
     let error = false;
     return new Promise((resolve, reject) => {
-      const timeInMs = (60 * 5) * 1000;
+      const timeInMs = (60 * 10) * 1000;
       const downloadTimeout = setTimeout(() => {
         errorLog('Network error on download');
         reject(Error('TIMEOUT_ERROR'));
@@ -49,13 +52,16 @@ const downloadReferenceFile = async (fileUrl, fileName, type, md5Hash) => {
         // Verifica MD5
         const isValidMd5 = verificarMd5(md5Hash, filePath);
 
-        if (isValidMd5) {
-          infoLog(`Hash md5 do arquivo ${fileName} está válido!`);
-          clearTimeout(downloadTimeout);
-        } else {
-          errorLog(`Hash inválido! (arquivo: ${filePath})`);
-          error = true;
-          reject(Error('INVALID_MD5_HASH'));
+        if (type === 'zip') {
+          if (isValidMd5) {
+            infoLog(`Hash md5 do arquivo ${fileName} está válido!`);
+            clearTimeout(downloadTimeout);
+          } else {
+            errorLog(`Hash invalido! (arquivo: ${filePath})`);
+            error = true;
+            errorMD5 = true;
+            reject(Error('INVALID_MD5_HASH'));
+          }
         }
 
         if (!error) {
