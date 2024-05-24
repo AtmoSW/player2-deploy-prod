@@ -2,99 +2,99 @@ const home = require('os').homedir();
 const fs = require('fs');
 const axios = require('axios');
 const https = require('https');
-
-axios.interceptors.request.use((config) => {
-  config.httpsAgent = new https.Agent({ rejectUnauthorized: false });
-  return config;
-});
 const AdmZip = require('adm-zip');
 const { verificarMd5 } = require('../utils/verificaArquivos');
 const { fileExists } = require('../utils/checkIfFileExists');
 const { getDirectory } = require('../utils/getDirectory');
 const { infoLog, errorLog } = require('../utils/loggers');
 
+axios.interceptors.request.use((config) => {
+    config.httpsAgent = new https.Agent({ rejectUnauthorized: false });
+    return config;
+});
+
 const downloadReferenceFile = async (fileUrl, fileName, type, md5Hash) => {
-  try {
-    const dir = getDirectory(type);
-    const filePath = `${home}/.playerv2/${dir}/${fileName}`;
+    try {
+        const dir = getDirectory(type);
+        const filePath = `${home}/.playerv2/${dir}/${fileName}`;
+        const response = await axios({
+            method: 'GET',
+            url: fileUrl,
+            responseType: 'stream',
+            headers: {
+                'Content-Type': 'multipart/form-data',
+            }
+        });
 
-    const response = await axios({
-      method: 'GET',
-      url: fileUrl,
-      responseType: 'stream',
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      }
-    });
+        const writer = fs.createWriteStream(filePath);
 
-    const writer = fs.createWriteStream(filePath);
+        infoLog(`Baixando o arquivo ${fileName}....`);
+        response.data.pipe(writer);
 
-    infoLog(`baixando o arquivo ${fileName}....`);
-    await response.data.pipe(writer);
+        return new Promise((resolve, reject) => {
+            const timeInMs = (60 * 10) * 1000;
+            const downloadTimeout = setTimeout(() => {
+                errorLog('Network error on download');
+                writer.close();
+                fs.promises.unlink(filePath);
+                reject(new Error('TIMEOUT_ERROR'));
+            }, timeInMs);
 
-    let error = false;
-    return new Promise((resolve, reject) => {
-      const timeInMs = (60 * 10) * 1000;
-      const downloadTimeout = setTimeout(() => {
-        errorLog('Network error on download');
-        reject(Error('TIMEOUT_ERROR'));
-        error = true;
-        writer.close();
-      }, timeInMs);
+            writer.on('finish', async () => {
+                clearTimeout(downloadTimeout);
+                infoLog(`Download do arquivo ${fileName} completado.`);
+                const isValidMd5 = await verificarMd5(md5Hash, filePath);
 
-      response.data.on('error', (err) => {
-        infoLog('Erro ao tentar baixar o arquivo');
-        reject(err);
-      });
+                if (!isValidMd5 && type === 'zip') {
+                    errorLog(`Hash MD5 inválido para o arquivo ${filePath}`);
+                    await fs.promises.unlink(filePath); // Remove o arquivo se o hash for inválido
+                    reject(new Error('INVALID_MD5_HASH'));
+                } else {
+                    if (type === 'zip') {
+                        try {
+                            const zip = new AdmZip(filePath);
+                            const zipPath = `${home}/.playerv2/${dir}/${fileName.split('.')[0]}`;
+                            await fs.promises.mkdir(zipPath, { recursive: true });
+                            zip.extractAllTo(zipPath);
+                            resolve();
+                        } catch (zipError) {
+                            errorLog(`Erro ao descompactar: ${zipError}`);
+                            reject(zipError);
+                        }
+                    } else {
+                        resolve(); // Caso não seja um arquivo zip, simplesmente resolve a promessa
+                    }
+                }
+            });
 
-      response.data.on('end', async () => {
-        infoLog(`Verificando hash md5 do arquivo ${fileName}`);
-        // Verifica MD5
-        const isValidMd5 = verificarMd5(md5Hash, filePath);
+            writer.on('error', err => {
+                clearTimeout(downloadTimeout);
+                errorLog(`Erro ao escrever o arquivo no sistema de arquivos: ${err}`);
+                writer.close();
+                fs.promises.unlink(filePath);
+                reject(err);
+            });
 
-        if (type === 'zip') {
-          if (isValidMd5) {
-            infoLog(`Hash md5 do arquivo ${fileName} está válido!`);
-            clearTimeout(downloadTimeout);
-          } else {
-            errorLog(`Hash invalido! (arquivo: ${filePath})`);
-            error = true;
-            errorMD5 = true;
-            reject(Error('INVALID_MD5_HASH'));
-          }
-        }
-
-        if (!error) {
-          if (type === 'zip') {
-            const zip = AdmZip(filePath);
-            const zipPath = `${home}/.playerv2/${dir}/${fileName.split('.')[0]}`;
-            // Cria diretório com o nome do arquivo zip
-            await fs.promises.mkdir(zipPath, { recursive: true });
-            await zip.extractAllTo(zipPath);
-          }
-          resolve();
-        } else {
-          await fs.promises.unlink(filePath);
-          clearTimeout(downloadTimeout);
-          reject();
-        }
-      });
-    });
-  } catch (e) {
-    console.log(`Erro ao tentar baixar a mídia: ${e.message}`);
-    throw new Error(e);
-  }
+            response.data.on('error', err => {
+                errorLog('Erro ao tentar baixar o arquivo');
+                reject(err);
+            });
+        });
+    } catch (e) {
+        errorLog(`Erro ao tentar baixar a mídia: ${e.message}`);
+        throw new Error(e);
+    }
 };
 
 const saveReferenceFile = async (media) => {
-  const filePath = `${media.filename}.${media.type}`;
-  const fileUrl = `${media.cdnReference}${media.date}/${filePath}`;
-  const dir = getDirectory(media.type);
-  const checkFile = await fileExists(`${home}/.playerv2/${dir}/${filePath}`);
+    const filePath = `${media.filename}.${media.type}`;
+    const fileUrl = `${media.cdnReference}${media.date}/${filePath}`;
+    const dir = getDirectory(media.type);
+    const checkFile = await fileExists(`${home}/.playerv2/${dir}/${filePath}`);
 
-  if (!checkFile) {
-    await downloadReferenceFile(fileUrl, filePath, media.type, media.md5Hash);
-  }
+    if (!checkFile) {
+        await downloadReferenceFile(fileUrl, filePath, media.type, media.md5Hash);
+    }
 };
 
 module.exports = { downloadReferenceFile, saveReferenceFile };
