@@ -41,6 +41,14 @@ ipcRenderer.on('check-hash', async () => {
         ipcRenderer.send('close-app');
       })
 
+      socket.on('forcePlaylist', () => {
+        ipcRenderer.send('check-new-medias');
+      })
+  
+      socket.on('updatePlaylist', () => {
+        ipcRenderer.send('check-new-medias');
+      })
+
       socket.emit('subscribe', hashInput)
 
       const salvaArquivo = await saveHash(hashInput);
@@ -60,6 +68,14 @@ ipcRenderer.on('check-hash', async () => {
 
     socket.on('exitApp', () => {
       ipcRenderer.send('close-app');
+    })
+
+    socket.on('forcePlaylist', () => {
+      ipcRenderer.send('check-new-medias');
+    })
+
+    socket.on('updatePlaylist', () => {
+      ipcRenderer.send('check-new-medias');
     })
 
     socket.emit('subscribe', hasHash)
