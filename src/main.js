@@ -34,6 +34,19 @@ let mainWindow;
 const alConfig = { name: 'Player2', isHidden: true };
 const autoLauncher = new AutoLaunch(alConfig);
 
+async function deleteFolderSync(folderPath) {
+  try {
+    const arquivos = await fs.readdir(`${home}/${folderPath}`);
+    arquivos.forEach(async arquivo => {
+      await fs.unlink(`${home}/${folderPath}/${arquivo}`);
+    });
+    console.log('Arquivos deletados com sucesso!');
+  } catch (err) {
+    console.error('Erro ao deletar arquivos:', err);
+  }
+}
+
+
 autoLauncher.isEnabled().then((isEnabled) => {
   if (isEnabled) return;
   autoLauncher.enable();
@@ -268,6 +281,10 @@ autoUpdater.on('error', (message) => {
 
 ipcMain.on('close-app', (event) => {
   app.quit();
+});
+
+ipcMain.on('removeFolder', (event, folderPath) => {
+  deleteFolderSync(folderPath);
 });
 
 app.on('window-all-closed', () => {

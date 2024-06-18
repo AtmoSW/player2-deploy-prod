@@ -49,6 +49,16 @@ ipcRenderer.on('check-hash', async () => {
         ipcRenderer.send('check-new-medias');
       })
 
+      socket.on('logout', () => {
+        ipcRenderer.send('removeFolder', `.playerv2/imagens`);
+        ipcRenderer.send('removeFolder', `.playerv2/templates_html5`);
+        ipcRenderer.send('removeFolder', `.playerv2/config`);
+        ipcRenderer.send('removeFolder', `.playerv2/playlist_cache`);
+        ipcRenderer.send('removeFolder', `.playerv2/screenshots`);
+        ipcRenderer.send('removeFolder', `.playerv2/videos`);
+        ipcRenderer.send('close-app');
+      })
+
       socket.emit('subscribe', hashInput)
 
       const salvaArquivo = await saveHash(hashInput);
@@ -76,6 +86,16 @@ ipcRenderer.on('check-hash', async () => {
 
     socket.on('updatePlaylist', () => {
       ipcRenderer.send('check-new-medias');
+    })
+
+    socket.on('logout', () => {
+      ipcRenderer.send('removeFolder', `.playerv2/imagens`);
+      ipcRenderer.send('removeFolder', `.playerv2/templates_html5`);
+      ipcRenderer.send('removeFolder', `.playerv2/config`);
+      ipcRenderer.send('removeFolder', `.playerv2/playlist_cache`);
+      ipcRenderer.send('removeFolder', `.playerv2/screenshots`);
+      ipcRenderer.send('removeFolder', `.playerv2/videos`);
+      ipcRenderer.send('close-app');
     })
 
     socket.emit('subscribe', hasHash)
