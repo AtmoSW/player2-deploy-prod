@@ -53,6 +53,7 @@
     "mousetrap": "^1.6.5",
     "node-cron": "^2.0.3",
     "rimraf": "^2.7.1",
+    "socket.io-client": "^4.7.5",
     "systeminformation": "^5.2.4",
     "windows-shortcuts": "^0.1.6",
     "winston": "^3.3.3"

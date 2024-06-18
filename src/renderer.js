@@ -8,6 +8,8 @@ const { createModal } = require('./utils/createModal');
 const { startJobs } = require('./jobs/jobs');
 const { playerCommands } = require('./commands/commands');
 const { playMedia, playPrioritaryMedia } = require('./utils/playlist/playMedia');
+const { io } = require('socket.io-client');
+const { getConfigKey } = require('../config/getConfigKey')
 
 // Comandos
 playerCommands();
@@ -22,6 +24,7 @@ ipcRenderer.on('verifica-arquivos', async () => {
 // Se alguma das validações for verdadeira (getInitialHash ou saveHash) começa o fluxo normal do app
 ipcRenderer.on('check-hash', async () => {
   const hasHash = await getInitialHash();
+
   if (!hasHash) {
     createModal();
 
@@ -29,6 +32,16 @@ ipcRenderer.on('check-hash', async () => {
     modalForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const hashInput = document.querySelector('#formInput').value;
+
+      //eventos socket
+      const socketEndPoint = await getConfigKey('realTimePlaylistEndpoint')
+      const socket = io(socketEndPoint, { transports: ['websocket'] })
+
+      socket.on('exitApp', () => {
+        console.log('evento socket ======>')
+      })
+      
+      socket.emit('subscribe', hashInput)
 
       const salvaArquivo = await saveHash(hashInput);
 
@@ -41,6 +54,16 @@ ipcRenderer.on('check-hash', async () => {
       }
     });
   } else {
+    //eventos socket
+    const socketEndPoint = await getConfigKey('realTimePlaylistEndpoint')
+    const socket = io(socketEndPoint, { transports: ['websocket'] })
+
+    socket.on('exitApp', () => {
+      console.log('evento socket ======>')
+    })
+
+    socket.emit('subscribe', hasHash)
+
     ipcRenderer.send('set-hash', hasHash);
     ipcRenderer.send('download-medias', hasHash);
   }

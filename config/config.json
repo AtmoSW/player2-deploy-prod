@@ -1,18 +1,19 @@
 {
-    "listaCacheEndpoint": "https://api.publicador.atmodigital.com/publicador/playlist/operacao/lista_cache",
-    "playlistEndpoint": "https://api.publicador.atmodigital.com/publicador/playlist/operacao",
-    "checkCommandsEndpoint": "https://api.publicador.atmodigital.com/publicador/maquinas/comandos",
-    "screenshotEndpoint": "https://api.publicador.atmodigital.com/publicador/playlist/operacao/upload/screenshot",
+    "listaCacheEndpoint": "http://ds_api_publicador.test:8080/publicador/playlist/operacao/lista_cache",
+    "playlistEndpoint": "http://ds_api_publicador.test:8080/publicador/playlist/operacao",
+    "checkCommandsEndpoint": "http://ds_api_publicador.test:8080/publicador/maquinas/comandos",
+    "screenshotEndpoint": "http://ds_api_publicador.test:8080/publicador/playlist/operacao/upload/screenshot",
     "screenshotTime": 300000,
-    "recordWebcamEndpoint": "https://api.publicador.atmodigital.com/publicador/playlist/operacao/upload/video",
+    "recordWebcamEndpoint": "http://ds_api_publicador.test:8080/publicador/playlist/operacao/upload/video",
     "recordWebcamTime": 300000,
-    "recordAudioEndpoint": "https://api.publicador.atmodigital.com/publicador/playlist/operacao/upload/audio",
+    "recordAudioEndpoint": "http://ds_api_publicador.test:8080/publicador/playlist/operacao/upload/audio",
     "recordAudioTime": 300000,
-    "recordVideoEndpoint": "https://api.publicador.atmodigital.com/publicador/playlist/operacao/upload/video",
+    "recordVideoEndpoint": "http://ds_api_publicador.test:8080/publicador/playlist/operacao/upload/video",
     "recordVideoTime": 300000,
     "checkNewMediasTime": 300000,
     "timeRelaunchApp": 3600000,
-    "infosysEndpoint": "https://api.publicador.atmodigital.com/publicador/playlist/operacao/upload/json",
+    "infosysEndpoint": "http://ds_api_publicador.test:8080/publicador/playlist/operacao/upload/json",
     "infosysTime": 1000000,
-    "relaunchAppJobCronString":"0 0 * * *"
+    "relaunchAppJobCronString":"0 0 * * *",
+    "realTimePlaylistEndpoint": "http://localhost:7000"
   }
