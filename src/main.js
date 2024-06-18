@@ -266,6 +266,16 @@ autoUpdater.on('error', (message) => {
   console.log('Houve um erro ao atualizar a aplicação');
 });
 
+ipcMain.on('close-app', (event) => {
+  app.quit();
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
+});
+
 const alternarDevMode = (devMode) => {
   if (devMode === false) {
     console.log('Dev Mode ativado');

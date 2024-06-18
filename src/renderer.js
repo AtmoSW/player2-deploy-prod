@@ -9,7 +9,7 @@ const { startJobs } = require('./jobs/jobs');
 const { playerCommands } = require('./commands/commands');
 const { playMedia, playPrioritaryMedia } = require('./utils/playlist/playMedia');
 const { io } = require('socket.io-client');
-const { getConfigKey } = require('../config/getConfigKey')
+const { getConfigKey } = require('../config/getConfigKey');
 
 // Comandos
 playerCommands();
@@ -38,9 +38,9 @@ ipcRenderer.on('check-hash', async () => {
       const socket = io(socketEndPoint, { transports: ['websocket'] })
 
       socket.on('exitApp', () => {
-        console.log('evento socket ======>')
+        ipcRenderer.send('close-app');
       })
-      
+
       socket.emit('subscribe', hashInput)
 
       const salvaArquivo = await saveHash(hashInput);
@@ -59,7 +59,7 @@ ipcRenderer.on('check-hash', async () => {
     const socket = io(socketEndPoint, { transports: ['websocket'] })
 
     socket.on('exitApp', () => {
-      console.log('evento socket ======>')
+      ipcRenderer.send('close-app');
     })
 
     socket.emit('subscribe', hasHash)
