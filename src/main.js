@@ -46,7 +46,6 @@ async function deleteFolderSync(folderPath) {
   }
 }
 
-
 autoLauncher.isEnabled().then((isEnabled) => {
   if (isEnabled) return;
   autoLauncher.enable();
@@ -59,7 +58,7 @@ async function createWindow() {
   const numberLargura = Number(largura);
   const numberAltura = Number(altura);
 
-  mainWindow = new BrowserWindow({
+  const newWindow = new BrowserWindow({
     x: 0,
     y: 0,
     frame: false,
@@ -70,15 +69,15 @@ async function createWindow() {
     show: false,
     icon: path.join(__dirname, './img/logo_atmo_256_transparente.png'),
   });
-  mainWindow.loadFile('./src/index.html');
+  newWindow.loadFile('./src/index.html');
   if (numberLargura === 0) {
-    mainWindow.setFullScreen(true);
+    newWindow.setFullScreen(true);
   } else {
-    mainWindow.setSize(numberLargura, numberAltura);
-    mainWindow.setFullScreen(false);
+    newWindow.setSize(numberLargura, numberAltura);
+    newWindow.setFullScreen(false);
   }
   
-  mainWindow.removeMenu(true);
+  newWindow.removeMenu(true);
 
   let devMode = false;
 
@@ -113,24 +112,25 @@ async function createWindow() {
     autoUpdater.checkForUpdatesAndNotify();
   }, 900000);
 
-  mainWindow.once('ready-to-show', () => {
-    mainWindow.webContents.send('verifica-arquivos');
-    mainWindow.webContents.send('check-hash');
-    mainWindow.show();
+  newWindow.once('ready-to-show', async () => {
+    newWindow.webContents.send('verifica-arquivos');
+    newWindow.webContents.send('check-hash');
+    await checkNewMedias();
+    newWindow.show();
   });
+
+  return newWindow;
 }
 
-app.whenReady().then(createWindow);
+app.whenReady().then(createWindow).then((win) => {
+  mainWindow = win;
+});
 
 ipcMain.on('exit-app', () => {
   app.exit();
 });
 
 ipcMain.on('relaunch-app', () => {
-  // Esse método está quebrado rodando por appImage https://github.com/electron-userland/electron-builder/issues/1727
-  // app.relaunch();
-  // app.exit();
-
   if (process.platform === 'linux') {
     const options = {};
     options.execPath = process.env.APPIMAGE;
@@ -180,6 +180,12 @@ ipcMain.on('check-new-medias', async () => {
   await checkNewMedias();
 });
 
+ipcMain.on('reload', async () => {
+  const newWindow = await createWindow();
+  mainWindow.close();
+  mainWindow = newWindow;
+});
+
 ipcMain.on('screenshot', () => {
   const timestamp = new Date().getTime();
   const screenshotPath = `${home}/.playerv2/screenshots/${timestamp}.jpeg`;
@@ -203,7 +209,6 @@ ipcMain.on('screenshot', () => {
 
       form.append('capture', file, `${timestamp}.jpeg`);
 
-      // Verifica se é api nova ou antiga
       const thumbnailField = screenshotEndpointWithHash.startsWith('https://api.publicador.atmodigital.com') ? 'capture_thumbnail' : 'thumb';
 
       form.append(thumbnailField, thumbnail, `${timestamp}_thumb.jpeg`);
@@ -235,7 +240,9 @@ app.on('window-all-closed', () => {
 
 app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) {
-    createWindow();
+    createWindow().then((win) => {
+      mainWindow = win;
+    });
   }
 });
 
@@ -253,7 +260,6 @@ autoUpdater.on('update-not-available', async () => {
   mainWindow.webContents.send('update_not_available');
   console.log('A aplicaçao ja está atualizada!');
 
-  // Removendo o player antigo no windows.
   const pathExists = await fileExists('C:\\atmo_player');
   if (process.platform === 'win32' && pathExists) {
     rimraf('C:\\atmo_player', () => console.log('Player antigo removido com sucesso!'));

@@ -42,11 +42,11 @@ ipcRenderer.on('check-hash', async () => {
       })
 
       socket.on('forcePlaylist', () => {
-        ipcRenderer.send('check-new-medias');
+        ipcRenderer.send('reload');
       })
   
       socket.on('updatePlaylist', () => {
-        ipcRenderer.send('check-new-medias');
+        ipcRenderer.send('reload');
       })
 
       socket.on('logout', () => {
@@ -81,11 +81,11 @@ ipcRenderer.on('check-hash', async () => {
     })
 
     socket.on('forcePlaylist', () => {
-      ipcRenderer.send('check-new-medias');
+      ipcRenderer.send('reload');
     })
 
     socket.on('updatePlaylist', () => {
-      ipcRenderer.send('check-new-medias');
+      ipcRenderer.send('reload');
     })
 
     socket.on('logout', () => {
