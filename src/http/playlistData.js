@@ -12,6 +12,26 @@ const { errorLog, infoLog } = require('../utils/loggers');
 const { prioritaryMedias } = require('../utils/playlist/prioritaryMedias');
 const { getConfigKey } = require('../../config/getConfigKey');
 
+function isTodayActive(schedule) {
+  const today = new Date();
+
+  const dayOfWeek = today.getDay();
+
+  const dayMap = {
+      0: 'domingo',
+      1: 'segunda',
+      2: 'terca',
+      3: 'quarta',
+      4: 'quinta',
+      5: 'sexta',
+      6: 'sabado'
+  };
+
+  const dayName = dayMap[dayOfWeek];
+
+  return schedule[dayName] === 1;
+}
+
 const playlistData = async (hash) => {
   try {
     const playlistEndpoint = await getConfigKey('playlistEndpoint');
@@ -32,11 +52,15 @@ const playlistData = async (hash) => {
       conteudos.push(conteudo);
     }
 
-    const sequence = {
+    var sequence = {
       itens: [],
       contents: 0,
     };
     const noticia = {
+      itens: [],
+      contents: 0,
+    };
+    const agendado = {
       itens: [],
       contents: 0,
     };
@@ -64,6 +88,25 @@ const playlistData = async (hash) => {
           qtd: 1,
           name: conteudo.nome,
         });
+      } else if (conteudo.id_tipo_conteudo === '3') {
+        agendado.contents += 1;
+        for (const item of agendado.itens) {
+          if (item.name === conteudo.nome) {
+            item.qtd += 1;
+            return;
+          }
+        }
+
+        const filteredItensAgendamento = filteredItens.filter((item) => {
+          const isDateInRange = verifyDate(item.periodo.horario_inicio, item.periodo.horario_fim);
+          return isDateInRange && isTodayActive(item.periodo.dias);
+        });
+
+        agendado.itens.push({
+          medias: filteredItensAgendamento,
+          qtd: 1,
+          name: conteudo.nome,
+        });
       } else if (conteudo.id_tipo_conteudo === '4') {
         noticia.contents += 1;
         for (const item of noticia.itens) {
@@ -79,6 +122,11 @@ const playlistData = async (hash) => {
         });
       }
     });
+
+    if (agendado.itens.length > 0 && agendado.itens[0].medias.length > 0) {
+      sequence = agendado;
+    }
+
     // Se tiver apenas noticias na grade, retorna as noticias
     if (sequence.itens.length === 0 && noticia.itens.length > 0) {
       infoLog('Só existem notícias na grade');
