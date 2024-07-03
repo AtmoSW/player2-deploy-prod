@@ -2,12 +2,69 @@ const { mediaInfo } = require('./mediaInfo');
 const { createElement, removeElement } = require('./elements');
 const { getSkipMedia, setSkipMedia } = require('../../globalState');
 const { errorLog } = require('../loggers');
+const home = require('os').homedir();
+const fs = require('fs');
+
+function objectExistsInArray(array, target) {
+  return array.some(item => 
+    item.media_id === target.media_id && item.data_schedule === target.data_schedule
+  );
+}
 
 const playMedia = async (media) => {
   try {
     const mediaInfoObj = await mediaInfo(media);
 
-    createElement(mediaInfoObj.tag, mediaInfoObj.src);
+    if (media?.periodo?.single_play) {
+      const filePath = `${home}/.playerv2/outros/singlePlayMedias.json`;
+
+      const targetObject = {
+        media_id: media.id,
+        data_schedule: media.periodo.horario_inicio
+      };
+
+      if (!fs.existsSync(filePath)) {
+        const initialContent = [targetObject]
+
+        fs.writeFileSync(filePath, JSON.stringify(initialContent));
+
+        createElement(mediaInfoObj.tag, mediaInfoObj.src);
+      } else {
+        fs.readFile(filePath, 'utf8', (err, data) => {
+          if (err) {
+            console.error('Erro ao ler o arquivo de mídias single play:', err);
+          }
+        
+          try {
+            const jsonArray = JSON.parse(data);
+            const exists = objectExistsInArray(jsonArray, targetObject);
+        
+            if (exists) {
+              console.log('O objeto existe no arquivo JSON.');
+              setSkipMedia(true);
+            } else {
+              console.log('O objeto não existe no arquivo JSON. Adicionando...');
+
+              createElement(mediaInfoObj.tag, mediaInfoObj.src);
+
+              jsonArray.push(targetObject);
+
+              fs.writeFile(filePath, JSON.stringify(jsonArray, null, 2), 'utf8', (writeErr) => {
+                if (writeErr) {
+                  console.error('Erro ao escrever no arquivo:', writeErr);
+                  return;
+                }
+                console.log('Objeto adicionado e arquivo salvo com sucesso.');
+              });
+            }
+          } catch (parseErr) {
+            console.error('Erro ao analisar o arquivo JSON:', parseErr);
+          }
+        });
+      }
+    } else {
+      createElement(mediaInfoObj.tag, mediaInfoObj.src);
+    }
 
     console.log(`rodando a midia ${media.filename} do ID ${media.id} que tem ${media.duracao} segundos`);
     await new Promise((resolve) => {

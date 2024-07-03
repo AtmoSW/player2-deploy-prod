@@ -99,11 +99,22 @@ const playlistData = async (hash) => {
 
         const filteredItensAgendamento = filteredItens.filter((item) => {
           const isDateInRange = verifyDate(item.periodo.horario_inicio, item.periodo.horario_fim);
-          return isDateInRange && isTodayActive(item.periodo.dias);
+          return isDateInRange && isTodayActive(item.periodo.dias) && item.periodo.single_play == 0;
+        });
+
+        const filteredItensSinglePlay = filteredItens.filter((item) => {
+          const isDateInRange = verifyDate(item.periodo.horario_inicio, item.periodo.horario_fim);
+          return isDateInRange && isTodayActive(item.periodo.dias) && item.periodo.single_play == 1;
         });
 
         agendado.itens.push({
           medias: filteredItensAgendamento,
+          qtd: 1,
+          name: conteudo.nome,
+        });
+
+        sequence.itens.push({
+          medias: filteredItensSinglePlay,
           qtd: 1,
           name: conteudo.nome,
         });
