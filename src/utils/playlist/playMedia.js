@@ -5,6 +5,13 @@ const { errorLog } = require('../loggers');
 const home = require('os').homedir();
 const fs = require('fs');
 
+function formatarData(data) {
+  const dia = String(data.getDate()).padStart(2, '0');
+  const mes = String(data.getMonth() + 1).padStart(2, '0');
+  const ano = data.getFullYear();
+  return `${dia}/${mes}/${ano}`;
+}
+
 function objectExistsInArray(array, target) {
   return array.some(item => 
     item.media_id === target.media_id && item.data_schedule === target.data_schedule
@@ -18,9 +25,12 @@ const playMedia = async (media) => {
     if (media?.periodo?.single_play) {
       const filePath = `${home}/.playerv2/outros/singlePlayMedias.json`;
 
+      const dataAtual = new Date();
+      const dataFormatada = formatarData(dataAtual);
+
       const targetObject = {
         media_id: media.id,
-        data_schedule: media.periodo.horario_inicio
+        data_schedule: dataFormatada + ' ' + media.periodo.horario_inicio.split(' ')[1]
       };
 
       if (!fs.existsSync(filePath)) {
