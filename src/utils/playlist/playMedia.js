@@ -101,6 +101,8 @@ const playMedia = async (media) => {
             }
           });
         }
+      } else if (media?.periodo?.real_time) {
+        setSkipMedia(true);
       } else {
         createElement(mediaInfoObj.tag, mediaInfoObj.src);
       }

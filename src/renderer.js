@@ -59,6 +59,11 @@ ipcRenderer.on('check-hash', async () => {
         ipcRenderer.send('close-app');
       })
 
+      socket.on('scheduledPub', async ({ mediaObj }) => {
+        await playMedia(mediaObj)
+        console.log('CHEGOU ======>', mediaObj)
+      })
+
       socket.emit('subscribe', hashInput)
 
       const salvaArquivo = await saveHash(hashInput);
@@ -96,6 +101,11 @@ ipcRenderer.on('check-hash', async () => {
       ipcRenderer.send('removeFolder', `.playerv2/screenshots`);
       ipcRenderer.send('removeFolder', `.playerv2/videos`);
       ipcRenderer.send('close-app');
+    })
+
+    socket.on('scheduledPub', async ({ mediaObj }) => {
+      await playMedia(mediaObj)
+      console.log('CHEGOU ======>', mediaObj)
     })
 
     socket.emit('subscribe', hasHash)
