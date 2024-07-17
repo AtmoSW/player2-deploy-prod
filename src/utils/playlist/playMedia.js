@@ -67,7 +67,7 @@ const playMedia = async (media) => {
   
           fs.writeFileSync(filePath, JSON.stringify(initialContent));
   
-          createElement(mediaInfoObj.tag, mediaInfoObj.src);
+          createElement(mediaInfoObj.tag, mediaInfoObj.src, media.id, media?.real_time);
         } else {
           fs.readFile(filePath, 'utf8', (err, data) => {
             if (err) {
@@ -84,7 +84,7 @@ const playMedia = async (media) => {
               } else {
                 console.log('O objeto não existe no arquivo JSON. Adicionando...');
   
-                createElement(mediaInfoObj.tag, mediaInfoObj.src);
+                createElement(mediaInfoObj.tag, mediaInfoObj.src, media.id, media?.real_time);
   
                 jsonArray.push(targetObject);
   
@@ -104,7 +104,7 @@ const playMedia = async (media) => {
       } else if (media?.periodo?.real_time) {
         setSkipMedia(true);
       } else {
-        createElement(mediaInfoObj.tag, mediaInfoObj.src);
+        createElement(mediaInfoObj.tag, mediaInfoObj.src, media.id, media?.real_time);
       }
     } else {
       setSkipMedia(true);
@@ -128,9 +128,9 @@ const playMedia = async (media) => {
         }
       }, 100);
     });
-    console.log(`saiu do timeout da midia que tem ${media.duracao} segundos`);
+    console.log(`saiu do timeout da midia ${media.id}`);
 
-    removeElement(mediaInfoObj.tag);
+    removeElement(media.id, media?.real_time);
   } catch (e) {
     console.error(`Erro ao reproduzir a mídia: ${e}`);
     errorLog(`Erro ao reproduzir mídia: ${e.message}`);
@@ -142,9 +142,9 @@ const playPrioritaryMedia = async (media) => {
 
   const intervalo = setInterval(async () => {
     console.log(`rodando a midia ${media.filename} que tem ${media.duracao} segundos`);
-    createElement(mediaInfoObj.tag, mediaInfoObj.src);
+    createElement(mediaInfoObj.tag, mediaInfoObj.src, media.id, media?.real_time);
     await new Promise((resolve) => setTimeout(resolve, media.duracao * 1000));
-    removeElement(mediaInfoObj.tag);
+    removeElement(media.id);
     // console.log(`saiu do timeout da midia que tem ${media.duracao} segundos`);
   }, media.duracao * 1000);
 

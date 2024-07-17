@@ -73,15 +73,15 @@ body {
   margin-top: 15px;
 }
 
-#player-video,
-#player-img {
+.player-video,
+.player-img {
   width: 100%;
   height: 100%;
   position: fixed;
   object-fit: fill;
 }
 
-#player-iframe {
+.player-iframe {
   border: none;
   position: fixed;
   top: 0;

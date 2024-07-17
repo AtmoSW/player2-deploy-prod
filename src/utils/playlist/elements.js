@@ -2,19 +2,31 @@ const { setSkipMedia } = require('../../globalState');
 const { errorLog } = require('../loggers');
 const { isTemplateWithWebcam, isWebcamEnabled } = require('../checkWebcam');
 
-const removeElement = (id) => {
+const removeElement = (id, realTime = false) => {
   const element = document.querySelector(`#player-${id}`);
 
-  if (element !== null) {
+  if (element !== null && !realTime) {
     element.remove();
   }
 };
 
-const createElement = async (tag, src) => {
+const createElement = async (tag, src, id, realTime = false) => {
   try {
     const section = document.querySelector('section');
     const element = document.createElement(tag);
-    element.setAttribute('id', `player-${tag}`);
+    element.setAttribute('id', `player-${id}`);
+    
+    if (realTime) {
+      element.setAttribute('class', `player-${tag} realTimePub`);
+    } else {
+      element.setAttribute('class', `player-${tag}`);
+
+      const elementRealTime = document.querySelector('.realTimePub');
+
+      if (elementRealTime !== null) {
+        elementRealTime.remove();
+      }
+    }
 
     element.src = src;
 
