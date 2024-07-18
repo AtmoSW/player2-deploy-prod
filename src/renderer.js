@@ -5,11 +5,13 @@ const {
 } = require('./globalState');
 const { verificaArquivos } = require('./utils/verificaArquivos');
 const { createModal } = require('./utils/createModal');
+const { getDirectory } = require('./utils/getDirectory');
 const { startJobs } = require('./jobs/jobs');
 const { playerCommands } = require('./commands/commands');
 const { playMedia, playPrioritaryMedia } = require('./utils/playlist/playMedia');
 const { io } = require('socket.io-client');
 const { getConfigKey } = require('../config/getConfigKey');
+const home = require('os').homedir();
 
 // Comandos
 playerCommands();
@@ -60,8 +62,25 @@ ipcRenderer.on('check-hash', async () => {
       })
 
       socket.on('scheduledPub', async ({ mediaObj }) => {
+        if (mediaObj.parametros) {
+          for (const parametro of Object.keys(mediaObj.parametros)) {
+            const parametroValue = mediaObj.parametros[parametro];
+            if (parametroValue.match(/jpg|jpeg|png|gif|webm|mp4|mp3/g)) {
+              const dir = getDirectory(parametroValue.split('.')[1]);
+  
+              let homePath = home;
+              if (dir !== 'videos') {
+                homePath = homePath.replace('Users', 'Users\\').replace(/(\s+)/g, '\\$1');
+              }
+  
+              const localPath = `${homePath}/.playerv2/${dir}/${parametroValue}`;
+  
+              mediaObj.parametros[parametro] = localPath;
+            }
+          }
+        }
+
         await playMedia(mediaObj)
-        console.log('CHEGOU ======>', mediaObj)
       })
 
       socket.emit('subscribe', hashInput)
@@ -104,8 +123,25 @@ ipcRenderer.on('check-hash', async () => {
     })
 
     socket.on('scheduledPub', async ({ mediaObj }) => {
+      if (mediaObj.parametros) {
+        for (const parametro of Object.keys(mediaObj.parametros)) {
+          const parametroValue = mediaObj.parametros[parametro];
+          if (parametroValue.match(/jpg|jpeg|png|gif|webm|mp4|mp3/g)) {
+            const dir = getDirectory(parametroValue.split('.')[1]);
+
+            let homePath = home;
+            if (dir !== 'videos') {
+              homePath = homePath.replace('Users', 'Users\\').replace(/(\s+)/g, '\\$1');
+            }
+
+            const localPath = `${homePath}/.playerv2/${dir}/${parametroValue}`;
+
+            mediaObj.parametros[parametro] = localPath;
+          }
+        }
+      }
+
       await playMedia(mediaObj)
-      console.log('CHEGOU ======>', mediaObj)
     })
 
     socket.emit('subscribe', hasHash)
