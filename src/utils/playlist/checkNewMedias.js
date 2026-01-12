@@ -14,11 +14,31 @@ const checkNewMedias = async () => {
     infoLog('Entrou na rotina que faz a checagem por novas mídias');
     const hash = getHash();
     const referenceFiles = await referenceFilesRequest(hash);
+    
+    // Validação: se referenceFiles for null ou vazio, não pode processar
+    if (!referenceFiles || !Array.isArray(referenceFiles) || referenceFiles.length === 0) {
+      errorLog('Reference files não disponíveis ou vazios, pulando atualização da playlist');
+      return { hasChanged: false, removedIds: [] };
+    }
+    
     const playlistMedias = await playlistData(hash);
 
     for (let i = 0; i < playlistMedias.length; i += 1) {
       const media = playlistMedias[i];
-      const arquivo = media.arquivo.split('/')[1].split('.')[0];
+      
+      // Validação: verificar se media.arquivo existe e é uma string válida
+      if (!media || !media.arquivo || typeof media.arquivo !== 'string') {
+        errorLog(`Mídia ${i} inválida: arquivo não definido ou inválido`);
+        continue;
+      }
+      
+      const arquivoParts = media.arquivo.split('/');
+      if (arquivoParts.length < 2) {
+        errorLog(`Mídia ${i} inválida: formato de arquivo incorreto (${media.arquivo})`);
+        continue;
+      }
+      
+      const arquivo = arquivoParts[1].split('.')[0];
       const refFile = referenceFiles.find((media) => media.filename === arquivo);
 
       if (!refFile) continue;
@@ -33,24 +53,30 @@ const checkNewMedias = async () => {
         if (media.parametros) {
           for (const parametro of Object.keys(media.parametros)) {
             const parametroValue = media.parametros[parametro];
-            if (parametroValue.match(/jpg|jpeg|png|gif|webm|mp4|mp3/g)) {
-              const file = parametroValue.split('/')[3].split('.')[0];
-              const refParametro = referenceFiles.find((media) => media.filename === file);
-              if (!refParametro) continue;
+            if (parametroValue && typeof parametroValue === 'string' && parametroValue.match(/jpg|jpeg|png|gif|webm|mp4|mp3/g)) {
+              const parametroParts = parametroValue.split('/');
+              if (parametroParts.length >= 4) {
+                const file = parametroParts[3].split('.')[0];
+                const refParametro = referenceFiles.find((media) => media.filename === file);
+                if (!refParametro) continue;
 
-              await saveReferenceFile(refParametro);
-              const dir = getDirectory(refParametro.type);
+                await saveReferenceFile(refParametro);
+                const dir = getDirectory(refParametro.type);
 
-              let homePath = home;
-              if (platform === 'win32') {
-                if (dir !== 'videos') {
-                  homePath = homePath.replace('Users', 'Users\\').replace(/(\s+)/g, '\\$1');
+                let homePath = home;
+                if (platform === 'win32') {
+                  if (dir !== 'videos') {
+                    homePath = homePath.replace('Users', 'Users\\').replace(/(\s+)/g, '\\$1');
+                  }
                 }
-              }
 
-              const localPath = `${homePath}/.playerv2/${dir}/${refParametro.filename}.${refParametro.type}`;
-              // Muda o parâmetro baixado para o caminho que o mesmo está localizado no computador.
-              media.parametros[parametro] = localPath;
+                const localPath = `${homePath}/.playerv2/${dir}/${refParametro.filename}.${refParametro.type}`;
+                // Muda o parâmetro baixado para o caminho que o mesmo está localizado no computador.
+                media.parametros[parametro] = localPath;
+              } else {
+                errorLog(`Parâmetro ${parametro} com formato inválido: ${parametroValue}`);
+                continue;
+              }
             }
           }
         }

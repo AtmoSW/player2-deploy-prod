@@ -17,6 +17,13 @@ const initialPlaylist = async (window) => {
   try {
     const hash = getHash();
     const referenceFiles = await referenceFilesRequest(hash);
+    
+    // Validação: se referenceFiles for null ou vazio, não pode processar
+    if (!referenceFiles || !Array.isArray(referenceFiles) || referenceFiles.length === 0) {
+      errorLog('Reference files não disponíveis ou vazios, não é possível carregar playlist inicial');
+      throw new Error('Reference files não disponíveis');
+    }
+    
     const playlistMedias = await playlistData(hash);
     const prioritaryPlaylist = getPrioritaryPlaylist();
     if (prioritaryPlaylist) {
@@ -25,7 +32,20 @@ const initialPlaylist = async (window) => {
 
     for (let i = 0; i < playlistMedias.length; i += 1) {
       const media = playlistMedias[i];
-      const arquivo = media.arquivo.split('/')[1].split('.')[0];
+      
+      // Validação: verificar se media.arquivo existe e é uma string válida
+      if (!media || !media.arquivo || typeof media.arquivo !== 'string') {
+        infoLog(`Mídia ${i} inválida: arquivo não definido ou inválido`);
+        continue;
+      }
+      
+      const arquivoParts = media.arquivo.split('/');
+      if (arquivoParts.length < 2) {
+        infoLog(`Mídia ${i} inválida: formato de arquivo incorreto (${media.arquivo})`);
+        continue;
+      }
+      
+      const arquivo = arquivoParts[1].split('.')[0];
       const refFile = referenceFiles.find((media) => media.filename === arquivo);
 
       if (!refFile) continue;
@@ -40,24 +60,30 @@ const initialPlaylist = async (window) => {
         if (media.parametros) {
           for (const parametro of Object.keys(media.parametros)) {
             const parametroValue = media.parametros[parametro];
-            if (parametroValue.match(/jpg|jpeg|png|gif|webm|mp4|mp3/g)) {
-              const file = parametroValue.split('/')[3].split('.')[0];
-              const refParametro = referenceFiles.find((media) => media.filename === file);
-              if (!refParametro) continue;
+            if (parametroValue && typeof parametroValue === 'string' && parametroValue.match(/jpg|jpeg|png|gif|webm|mp4|mp3/g)) {
+              const parametroParts = parametroValue.split('/');
+              if (parametroParts.length >= 4) {
+                const file = parametroParts[3].split('.')[0];
+                const refParametro = referenceFiles.find((media) => media.filename === file);
+                if (!refParametro) continue;
 
-              await saveReferenceFile(refParametro);
-              const dir = getDirectory(refParametro.type);
-              // Muda o parâmetro baixado para o caminho que o mesmo está localizado no computador.
-              let homePath = home;
-              if (platform === 'win32') {
-                if (dir !== 'videos') {
-                  homePath = homePath.replace('Users', 'Users\\').replace(/(\s+)/g, '\\$1');
+                await saveReferenceFile(refParametro);
+                const dir = getDirectory(refParametro.type);
+                // Muda o parâmetro baixado para o caminho que o mesmo está localizado no computador.
+                let homePath = home;
+                if (platform === 'win32') {
+                  if (dir !== 'videos') {
+                    homePath = homePath.replace('Users', 'Users\\').replace(/(\s+)/g, '\\$1');
+                  }
                 }
+
+                const localPath = `${homePath}/.playerv2/${dir}/${refParametro.filename}.${refParametro.type}`;
+
+                media.parametros[parametro] = localPath;
+              } else {
+                infoLog(`Parâmetro ${parametro} com formato inválido: ${parametroValue}`);
+                continue;
               }
-
-              const localPath = `${homePath}/.playerv2/${dir}/${refParametro.filename}.${refParametro.type}`;
-
-              media.parametros[parametro] = localPath;
             }
           }
         }
