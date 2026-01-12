@@ -1,17 +1,11 @@
 const home = require('os').homedir();
 const fs = require('fs');
-const axios = require('axios');
-const https = require('https');
+const axios = require('./axiosConfig');
 const AdmZip = require('adm-zip');
 const { verificarMd5 } = require('../utils/verificaArquivos');
 const { fileExists } = require('../utils/checkIfFileExists');
 const { getDirectory } = require('../utils/getDirectory');
 const { infoLog, errorLog } = require('../utils/loggers');
-
-axios.interceptors.request.use((config) => {
-    config.httpsAgent = new https.Agent({ rejectUnauthorized: false });
-    return config;
-});
 
 const downloadReferenceFile = async (fileUrl, fileName, type, md5Hash) => {
     try {

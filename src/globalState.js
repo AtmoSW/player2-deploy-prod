@@ -1,6 +1,7 @@
 /* eslint-disable prefer-const */
 const home = require('os').homedir();
-const fs = require('fs');
+const fs = require('fs').promises;
+const fsSync = require('fs');
 const { readFileAsJson } = require('./utils/readFileAsJson');
 const { verifyHash } = require('./utils/verifyHash');
 const { errorLog } = require('./utils/loggers');
@@ -26,9 +27,9 @@ const setHash = (newHash) => {
 
 
 const getAltura = async () => {
-  const fileExists = fs.existsSync(resolucaoPath);
-
-  if (!fileExists) {
+  try {
+    await fs.access(resolucaoPath);
+  } catch {
     return null;
   }
 
@@ -48,9 +49,9 @@ const getAltura = async () => {
 }
 
 const getLargura = async () => {
-  const fileExists = fs.existsSync(resolucaoPath);
-
-  if (!fileExists) {
+  try {
+    await fs.access(resolucaoPath);
+  } catch {
     return null;
   }
 
@@ -71,9 +72,9 @@ const getLargura = async () => {
 }
 
 const getInitialHash = async () => {
-  const fileExists = fs.existsSync(configPath);
-
-  if (!fileExists) {
+  try {
+    await fs.access(configPath);
+  } catch {
     return null;
   }
 
@@ -99,21 +100,24 @@ const saveHash = async (newHash) => {
   const hashRequest = await verifyHash(newHash);
 
   if (hashRequest === 200) {
-    fs.writeFileSync(configPath, JSON.stringify(hashObj), (err) => {
-      if (err) {
-        throw err;
-      }
+    try {
+      await fs.writeFile(configPath, JSON.stringify(hashObj), 'utf8');
       console.log('Hash salvo');
-    });
-    hash = newHash;
-    return true;
+      hash = newHash;
+      return true;
+    } catch (err) {
+      errorLog(`Erro ao salvar hash: ${err.message}`);
+      throw err;
+    }
   }
 
   const errorMsg = document.querySelector('#errorMsg');
-  if (hashRequest === 401 || hashRequest === 403) {
-    errorMsg.innerHTML = 'Hash inválido!';
-  } else if (hashRequest === 500) {
-    errorMsg.innerHTML = 'Ocorreu um erro inesperado, tente novamente mais tarde!';
+  if (errorMsg) {
+    if (hashRequest === 401 || hashRequest === 403) {
+      errorMsg.innerHTML = 'Hash inválido!';
+    } else if (hashRequest === 500) {
+      errorMsg.innerHTML = 'Ocorreu um erro inesperado, tente novamente mais tarde!';
+    }
   }
   return false;
 };

@@ -1,19 +1,19 @@
 {
-    "listaCacheEndpoint": "https://api.publicador.atmodigital.com/publicador/playlist/operacao/lista_cache",
-    "playlistEndpoint": "https://api.publicador.atmodigital.com/publicador/playlist/operacao",
-    "checkCommandsEndpoint": "https://api.publicador.atmodigital.com/publicador/maquinas/comandos",
-    "screenshotEndpoint": "https://api.publicador.atmodigital.com/publicador/playlist/operacao/upload/screenshot",
+    "listaCacheEndpoint": "https://api.publicador.atmodigital.tech/api/publicador/playlist/operacao/lista_cache",
+    "playlistEndpoint": "https://api.publicador.atmodigital.tech/api/publicador/playlist/operacao",
+    "checkCommandsEndpoint": "https://api.publicador.atmodigital.tech/api/publicador/maquinas/comandos",
+    "screenshotEndpoint": "https://api.publicador.atmodigital.tech/api/publicador/playlist/operacao/upload/screenshot",
     "screenshotTime": 300000,
-    "recordWebcamEndpoint": "https://api.publicador.atmodigital.com/publicador/playlist/operacao/upload/video",
+    "recordWebcamEndpoint": "https://api.publicador.atmodigital.tech/api/publicador/playlist/operacao/upload/video",
     "recordWebcamTime": 300000,
-    "recordAudioEndpoint": "https://api.publicador.atmodigital.com/publicador/playlist/operacao/upload/audio",
+    "recordAudioEndpoint": "https://api.publicador.atmodigital.tech/api/publicador/playlist/operacao/upload/audio",
     "recordAudioTime": 300000,
-    "recordVideoEndpoint": "https://api.publicador.atmodigital.com/publicador/playlist/operacao/upload/video",
+    "recordVideoEndpoint": "https://api.publicador.atmodigital.tech/api/publicador/playlist/operacao/upload/video",
     "recordVideoTime": 300000,
     "checkNewMediasTime": 300000,
     "timeRelaunchApp": 3600000,
-    "infosysEndpoint": "https://api.publicador.atmodigital.com/publicador/playlist/operacao/upload/json",
+    "infosysEndpoint": "https://api.publicador.atmodigital.tech/api/publicador/playlist/operacao/upload/json",
     "infosysTime": 1000000,
     "relaunchAppJobCronString":"0 0 * * *",
-    "realTimePlaylistEndpoint": "http://localhost:7000"
+    "realTimePlaylistEndpoint": "https://api.pwa.atmodigital.com"
   }

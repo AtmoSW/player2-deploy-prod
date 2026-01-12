@@ -70,15 +70,35 @@ const checkNewMedias = async () => {
     }
 
     const currentPlaylist = getPlaylist();
-    if (JSON.stringify(currentPlaylist) !== JSON.stringify(playlistMedias)) {
+    
+    // Comparação otimizada: verifica tamanho primeiro, depois compara IDs e MD5Hash
+    const hasChanged = currentPlaylist.length !== playlistMedias.length 
+      || !currentPlaylist.every((currentMedia, index) => {
+        const newMedia = playlistMedias[index];
+        return newMedia && currentMedia.id === newMedia.id && currentMedia.md5Hash === newMedia.md5Hash;
+      });
+    
+    if (hasChanged) {
+      // Identifica mídias removidas (presentes na playlist atual mas não na nova)
+      const currentIds = new Set(currentPlaylist.map(media => media.id));
+      const newIds = new Set(playlistMedias.map(media => media.id));
+      const removedIds = currentPlaylist
+        .filter(media => !newIds.has(media.id))
+        .map(media => media.id);
+      
       setPlaylist(playlistMedias);
       insertPlaylistInJson(playlistMedias);
       infoLog('Atualizando as mídias da playlist');
+      
+      // Retorna informações sobre as mudanças para que o main process possa notificar o renderer
+      return { hasChanged: true, removedIds };
     } else {
       infoLog('Não houve mudanças na playlist');
+      return { hasChanged: false, removedIds: [] };
     }
   } catch (e) {
     errorLog(`Erro ao tentar atualizar a playlist: ${e.message}`);
+    return { hasChanged: false, removedIds: [] };
   }
 };
 

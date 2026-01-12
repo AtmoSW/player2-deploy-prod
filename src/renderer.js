@@ -5,13 +5,11 @@ const {
 } = require('./globalState');
 const { verificaArquivos } = require('./utils/verificaArquivos');
 const { createModal } = require('./utils/createModal');
-const { getDirectory } = require('./utils/getDirectory');
 const { startJobs } = require('./jobs/jobs');
 const { playerCommands } = require('./commands/commands');
 const { playMedia, playPrioritaryMedia } = require('./utils/playlist/playMedia');
-const { io } = require('socket.io-client');
-const { getConfigKey } = require('../config/getConfigKey');
-const home = require('os').homedir();
+const { initializeSocket } = require('./utils/socketManager');
+const { infoLog } = require('./utils/loggers');
 
 // Comandos
 playerCommands();
@@ -35,116 +33,20 @@ ipcRenderer.on('check-hash', async () => {
       e.preventDefault();
       const hashInput = document.querySelector('#formInput').value;
 
-      //eventos socket
-      const socketEndPoint = await getConfigKey('realTimePlaylistEndpoint')
-      const socket = io(socketEndPoint, { transports: ['websocket'] })
-
-      socket.on('exitApp', () => {
-        ipcRenderer.send('close-app');
-      })
-
-      socket.on('forcePlaylist', () => {
-        ipcRenderer.send('reload');
-      })
-  
-      socket.on('updatePlaylist', () => {
-        ipcRenderer.send('reload');
-      })
-
-      socket.on('logout', () => {
-        ipcRenderer.send('removeFolder', `.playerv2/imagens`);
-        ipcRenderer.send('removeFolder', `.playerv2/templates_html5`);
-        ipcRenderer.send('removeFolder', `.playerv2/config`);
-        ipcRenderer.send('removeFolder', `.playerv2/playlist_cache`);
-        ipcRenderer.send('removeFolder', `.playerv2/screenshots`);
-        ipcRenderer.send('removeFolder', `.playerv2/videos`);
-        ipcRenderer.send('close-app');
-      })
-
-      socket.on('scheduledPub', async ({ mediaObj }) => {
-        if (mediaObj.parametros) {
-          for (const parametro of Object.keys(mediaObj.parametros)) {
-            const parametroValue = mediaObj.parametros[parametro];
-            if (parametroValue.match(/jpg|jpeg|png|gif|webm|mp4|mp3/g)) {
-              const dir = getDirectory(parametroValue.split('.')[1]);
-  
-              let homePath = home;
-              if (dir !== 'videos') {
-                homePath = homePath.replace('Users', 'Users\\').replace(/(\s+)/g, '\\$1');
-              }
-  
-              const localPath = `${homePath}/.playerv2/${dir}/${parametroValue}`;
-  
-              mediaObj.parametros[parametro] = localPath;
-            }
-          }
-        }
-
-        await playMedia(mediaObj)
-      })
-
-      socket.emit('subscribe', hashInput)
-
       const salvaArquivo = await saveHash(hashInput);
 
       if (salvaArquivo) {
         document.querySelector('#blur').remove();
         document.querySelector('#modalForm').remove();
 
+        await initializeSocket(hashInput);
+
         ipcRenderer.send('set-hash', hashInput);
         ipcRenderer.send('download-medias', hashInput);
       }
     });
   } else {
-    //eventos socket
-    const socketEndPoint = await getConfigKey('realTimePlaylistEndpoint')
-    const socket = io(socketEndPoint, { transports: ['websocket'] })
-
-    socket.on('exitApp', () => {
-      ipcRenderer.send('close-app');
-    })
-
-    socket.on('forcePlaylist', () => {
-      ipcRenderer.send('reload');
-    })
-
-    socket.on('updatePlaylist', () => {
-      ipcRenderer.send('reload');
-    })
-
-    socket.on('logout', () => {
-      ipcRenderer.send('removeFolder', `.playerv2/imagens`);
-      ipcRenderer.send('removeFolder', `.playerv2/templates_html5`);
-      ipcRenderer.send('removeFolder', `.playerv2/config`);
-      ipcRenderer.send('removeFolder', `.playerv2/playlist_cache`);
-      ipcRenderer.send('removeFolder', `.playerv2/screenshots`);
-      ipcRenderer.send('removeFolder', `.playerv2/videos`);
-      ipcRenderer.send('close-app');
-    })
-
-    socket.on('scheduledPub', async ({ mediaObj }) => {
-      if (mediaObj.parametros) {
-        for (const parametro of Object.keys(mediaObj.parametros)) {
-          const parametroValue = mediaObj.parametros[parametro];
-          if (parametroValue.match(/jpg|jpeg|png|gif|webm|mp4|mp3/g)) {
-            const dir = getDirectory(parametroValue.split('.')[1]);
-
-            let homePath = home;
-            if (dir !== 'videos') {
-              homePath = homePath.replace('Users', 'Users\\').replace(/(\s+)/g, '\\$1');
-            }
-
-            const localPath = `${homePath}/.playerv2/${dir}/${parametroValue}`;
-
-            mediaObj.parametros[parametro] = localPath;
-          }
-        }
-      }
-
-      await playMedia(mediaObj)
-    })
-
-    socket.emit('subscribe', hasHash)
+    await initializeSocket(hasHash);
 
     ipcRenderer.send('set-hash', hasHash);
     ipcRenderer.send('download-medias', hasHash);
@@ -208,6 +110,15 @@ ipcRenderer.on('play-prioritary-media', async (event, media) => {
   await playPrioritaryMedia(media);
 
   ipcRenderer.send('get-playlist');
+});
+
+// Remove elementos do DOM quando mídias são removidas da playlist
+ipcRenderer.on('remove-media-elements', (event, removedIds) => {
+  const { removeElement } = require('./utils/playlist/elements');
+  removedIds.forEach((id) => {
+    removeElement(id, false);
+  });
+  infoLog(`Elementos removidos do DOM: ${removedIds.join(', ')}`);
 });
 
 // * Rotinas

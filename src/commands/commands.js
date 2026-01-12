@@ -39,12 +39,18 @@ const monitorOff = async () => {
   }
 };
 
+const logout = () => {
+  infoLog('executando comando logout');
+  ipcRenderer.send('logout');
+};
+
 const playerCommands = () => {
   Mousetrap.bind('d o w n', down);
   Mousetrap.bind('n e x t', next);
   Mousetrap.bind('s a i r', exit);
   Mousetrap.bind('m o n', monitorOn);
   Mousetrap.bind('m o f f', monitorOff);
+  Mousetrap.bind('l o g o u t', logout);
 };
 
 module.exports = {

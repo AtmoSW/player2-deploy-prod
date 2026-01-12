@@ -1,13 +1,7 @@
 const {
   app, BrowserWindow, ipcMain, globalShortcut, shell,
 } = require('electron');
-const axios = require('axios');
-const https = require('https');
-
-axios.interceptors.request.use((config) => {
-  config.httpsAgent = new https.Agent({ rejectUnauthorized: false });
-  return config;
-});
+const axios = require('./http/axiosConfig');
 const os = require('os');
 const Jimp = require('jimp');
 const path = require('path');
@@ -28,6 +22,7 @@ const {
 const { getConfigKey } = require('../config/getConfigKey');
 const { infoLog, errorLog } = require('./utils/loggers');
 const { fileExists } = require('./utils/checkIfFileExists');
+const { deletePlayerData } = require('./utils/logout');
 
 let mainWindow;
 
@@ -37,19 +32,19 @@ const autoLauncher = new AutoLaunch(alConfig);
 async function deleteFolderSync(folderPath) {
   try {
     const arquivos = await fs.readdir(`${home}/${folderPath}`);
-    arquivos.forEach(async arquivo => {
+    for (const arquivo of arquivos) {
       await fs.unlink(`${home}/${folderPath}/${arquivo}`);
-    });
-    console.log('Arquivos deletados com sucesso!');
+    }
+    infoLog('Arquivos deletados com sucesso!');
   } catch (err) {
-    console.error('Erro ao deletar arquivos:', err);
+    errorLog(`Erro ao deletar arquivos: ${err.message}`);
   }
 }
 
 autoLauncher.isEnabled().then((isEnabled) => {
   if (isEnabled) return;
   autoLauncher.enable();
-}).catch((e) => console.log(e));
+}).catch((e) => errorLog(`Erro ao habilitar auto-launch: ${e.message}`));
 
 async function createWindow() {
   const largura = await getLargura('resolucao');
@@ -95,13 +90,16 @@ async function createWindow() {
   }
 
   if (isDev === false) {
-    autoUpdater.setFeedURL({
-      provider: 'github',
-      repo: 'player2-deploy-prod',
-      owner: 'AtmoSW',
-      private: true,
-      token: 'b1d5604c2e776966477a5a797a59b73f5d7a9969',
-    });
+    const githubToken = process.env.GITHUB_TOKEN || process.env.UPDATER_TOKEN;
+    if (githubToken) {
+      autoUpdater.setFeedURL({
+        provider: 'github',
+        repo: 'player2-deploy-prod',
+        owner: 'AtmoSW',
+        private: true,
+        token: githubToken,
+      });
+    }
   }
 
   autoUpdater.autoInstallOnAppQuit = true;
@@ -177,7 +175,11 @@ ipcMain.on('set-playlist-index', (event, index) => {
 });
 
 ipcMain.on('check-new-medias', async () => {
-  await checkNewMedias();
+  const result = await checkNewMedias();
+  if (result && result.hasChanged && result.removedIds && result.removedIds.length > 0) {
+    // Notifica o renderer para remover elementos do DOM que foram removidos da playlist
+    mainWindow.webContents.send('remove-media-elements', result.removedIds);
+  }
 });
 
 ipcMain.on('reload', async () => {
@@ -188,30 +190,26 @@ ipcMain.on('reload', async () => {
 
 ipcMain.on('screenshot', () => {
   const timestamp = new Date().getTime();
-  const screenshotPath = `${home}/.playerv2/screenshots/${timestamp}.jpeg`;
-  const thumbnailPath = `${home}/.playerv2/screenshots/${timestamp}_thumb.jpeg`;
   try {
     mainWindow.webContents.capturePage().then(async (image) => {
       const hash = getHash();
       const screenshotEndpoint = await getConfigKey('screenshotEndpoint');
       const screenshotEndpointWithHash = `${screenshotEndpoint}/${hash}`;
 
-      await fs.writeFile(screenshotPath, image.toJPEG(10));
-      const file = await fs.readFile(screenshotPath);
-      const imageResizer = await Jimp.read(screenshotPath);
-      await imageResizer.resize(200, 112).writeAsync(thumbnailPath);
+      // Trabalha em memória ao invés de I/O no disco
+      const screenshotBuffer = image.toJPEG(10);
+      const imageResizer = await Jimp.read(screenshotBuffer);
+      const thumbnailBuffer = await imageResizer.resize(200, 112).getBufferAsync(Jimp.MIME_JPEG);
 
-      const thumbnail = await fs.readFile(thumbnailPath);
-      const fileStats = await fs.stat(screenshotPath);
-      const fileSize = fileStats.size;
+      const fileSize = screenshotBuffer.length;
 
       const form = new FormData();
 
-      form.append('capture', file, `${timestamp}.jpeg`);
+      form.append('capture', screenshotBuffer, `${timestamp}.jpeg`);
 
       const thumbnailField = screenshotEndpointWithHash.startsWith('https://api.publicador.atmodigital.com') ? 'capture_thumbnail' : 'thumb';
 
-      form.append(thumbnailField, thumbnail, `${timestamp}_thumb.jpeg`);
+      form.append(thumbnailField, thumbnailBuffer, `${timestamp}_thumb.jpeg`);
 
       const formHeaders = {
         headers: {
@@ -224,18 +222,16 @@ ipcMain.on('screenshot', () => {
       };
 
       await axios.post(screenshotEndpointWithHash, form.getBuffer(), formHeaders);
-      await fs.unlink(screenshotPath);
 
       infoLog('screenshot da tela enviado para a API com sucesso');
+    }).catch((error) => {
+      console.error(`erro ao processar screenshot: ${error.message}`);
+      errorLog(`erro ao processar screenshot: ${error.message}`);
     });
   } catch (e) {
     console.error(`erro ao tentar tirar screenshot da tela: ${e.message}`);
     errorLog(`erro ao tentar tirar screenshot da tela: ${e.message}`);
   }
-});
-
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
 });
 
 app.on('activate', () => {
@@ -291,6 +287,18 @@ ipcMain.on('close-app', (event) => {
 
 ipcMain.on('removeFolder', (event, folderPath) => {
   deleteFolderSync(folderPath);
+});
+
+ipcMain.on('logout', async () => {
+  try {
+    infoLog('Executando logout - deletando dados do player...');
+    await deletePlayerData();
+    infoLog('Logout concluído com sucesso');
+    app.quit();
+  } catch (err) {
+    errorLog(`Erro ao executar logout: ${err.message}`);
+    app.quit();
+  }
 });
 
 app.on('window-all-closed', () => {

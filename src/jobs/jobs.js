@@ -7,56 +7,104 @@ const { recordAudio } = require('./recordMicrophone');
 const { infosys } = require('./infosys');
 const { infoLog } = require('../utils/loggers');
 
+// Armazena os IDs dos intervalos para cleanup
+const intervalIds = [];
+
+// Armazena as tarefas cron para cleanup
+const cronTasks = [];
+
 const relaunchAppJob = async () => {
   const cronString = await getConfigKey('relaunchAppJobCronString') ?? '0 0 * * *';
   infoLog(`Job agendado - ${cronString}`);
 
-  cron.schedule(cronString, () => {
+  const task = cron.schedule(cronString, () => {
     infoLog(`Emitido evento de relaunch`);
     ipcRenderer.send('relaunch-app');
   });
+  
+  cronTasks.push(task);
+  return task;
 };
 
 const screenshot = async () => {
   const time = await getConfigKey('screenshotTime');
-  setInterval(() => {
+  const intervalId = setInterval(() => {
     ipcRenderer.send('screenshot');
   }, time);
+  
+  intervalIds.push(intervalId);
+  return intervalId;
 };
 
 const infosysJob = async () => {
   const time = await getConfigKey('infosysTime');
-  setInterval(async () => {
+  const intervalId = setInterval(async () => {
     await infosys();
   }, time);
+  
+  intervalIds.push(intervalId);
+  return intervalId;
 };
 
 const recordVideoJob = async () => {
   const time = await getConfigKey('recordVideoTime');
-  setInterval(() => {
+  const intervalId = setInterval(() => {
     recordVideo();
   }, time);
+  
+  intervalIds.push(intervalId);
+  return intervalId;
 };
 
 const recordAudioJob = async () => {
   const time = await getConfigKey('recordAudioTime');
-  setInterval(() => {
+  const intervalId = setInterval(() => {
     recordAudio();
   }, time);
+  
+  intervalIds.push(intervalId);
+  return intervalId;
 };
 
 const recordWebcamJob = async () => {
   const time = await getConfigKey('recordWebcamTime');
-  setInterval(() => {
+  const intervalId = setInterval(() => {
     recordWebcam();
   }, time);
+  
+  intervalIds.push(intervalId);
+  return intervalId;
 };
 
 const checkNewMedias = async () => {
   const time = await getConfigKey('checkNewMediasTime');
-  setInterval(() => {
+  const intervalId = setInterval(() => {
     ipcRenderer.send('check-new-medias');
   }, time);
+  
+  intervalIds.push(intervalId);
+  return intervalId;
+};
+
+/**
+ * Limpa todos os intervalos e tarefas cron ativas
+ */
+const cleanupJobs = () => {
+  infoLog('Limpando jobs e intervalos...');
+  
+  // Limpa todos os intervalos
+  intervalIds.forEach((intervalId) => {
+    clearInterval(intervalId);
+  });
+  intervalIds.length = 0;
+  
+  // Para todas as tarefas cron
+  cronTasks.forEach((task) => {
+    task.stop();
+  });
+  cronTasks.length = 0;
+  
+  infoLog('Jobs e intervalos limpos com sucesso');
 };
 
 const startJobs = async () => {
@@ -69,4 +117,4 @@ const startJobs = async () => {
   // await recordAudioJob();
 };
 
-module.exports = { startJobs };
+module.exports = { startJobs, cleanupJobs };

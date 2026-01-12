@@ -1,10 +1,4 @@
-const axios = require('axios');
-const https = require('https');
-
-axios.interceptors.request.use((config) => {
-  config.httpsAgent = new https.Agent({ rejectUnauthorized: false });
-  return config;
-});
+const axios = require('../http/axiosConfig');
 const { getConfigKey } = require('../../config/getConfigKey');
 
 exports.verifyHash = async (hash) => {

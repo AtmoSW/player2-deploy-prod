@@ -1,10 +1,4 @@
-const axios = require('axios');
-const https = require('https');
-
-axios.interceptors.request.use((config) => {
-  config.httpsAgent = new https.Agent({ rejectUnauthorized: false });
-  return config;
-});
+const axios = require('./axiosConfig');
 const { orderPlaylist, orderMedias } = require('../utils/playlist/orderPlaylist');
 const { insertDataInJson } = require('../utils/playlist/playlistDataConverter');
 const { verifyDate } = require('../utils/verifyDate');

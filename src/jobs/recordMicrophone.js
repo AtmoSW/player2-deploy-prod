@@ -1,13 +1,7 @@
 /* eslint-disable no-loop-func */
 const { desktopCapturer } = require('electron');
 const fs = require('fs');
-const axios = require('axios');
-const https = require('https');
-
-axios.interceptors.request.use((config) => {
-  config.httpsAgent = new https.Agent({ rejectUnauthorized: false });
-  return config;
-});
+const axios = require('../http/axiosConfig');
 const home = require('os').homedir();
 const { errorLog, infoLog } = require('../utils/loggers');
 const { getConfigKey } = require('../../config/getConfigKey');

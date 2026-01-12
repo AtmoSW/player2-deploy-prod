@@ -1,11 +1,5 @@
 const si = require('systeminformation');
-const axios = require('axios');
-const https = require('https');
-
-axios.interceptors.request.use((config) => {
-  config.httpsAgent = new https.Agent({ rejectUnauthorized: false });
-  return config;
-});
+const axios = require('../http/axiosConfig');
 const { getConfigKey } = require('../../config/getConfigKey');
 const { infoLog } = require('../utils/loggers');
 const { getHash } = require('../globalState');
@@ -25,15 +19,15 @@ const infosys = async () => {
   const infosData = await si.get(infos);
 
   if (infosData.mem.free === infosData.mem.used) {
-    console.log('Acabou a memoria');
+    infoLog('Acabou a memoria');
   }
 
   if (infosData.currentLoad.currentLoad > 90) {
-    console.log('CPU maior que 10');
+    infoLog('CPU maior que 90%');
   }
 
   if (infosData.fsSize[0].use > 90) {
-    console.log('Disco esgotando espaço');
+    infoLog('Disco esgotando espaço (mais de 90%)');
   }
 
   const infosJson = JSON.stringify(infosData);
@@ -42,7 +36,7 @@ const infosys = async () => {
 
   await axios.post(`${infosysEndpoint}/${hash}`, infosJson, {
     headers: {
-      'Content-Type': 'multipart/form-data',
+      'Content-Type': 'application/json',
     },
   });
   infoLog('Informações da máquina enviadas com sucesso para a API!');
