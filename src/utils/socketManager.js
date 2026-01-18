@@ -13,80 +13,107 @@ let socketInstance = null;
  * @returns {object} Instância do socket configurada
  */
 const initializeSocket = async (hash) => {
-  // Se já existe uma instância, desconecta antes de criar uma nova
-  if (socketInstance) {
-    socketInstance.disconnect();
-    socketInstance = null;
-  }
-
-  const socketEndPoint = await getConfigKey('realTimePlaylistEndpoint');
-  const socket = io(socketEndPoint, { transports: ['websocket'] });
-
-  // Event listeners do socket
-  socket.on('exitApp', () => {
-    ipcRenderer.send('close-app');
-  });
-
-  socket.on('forcePlaylist', () => {
-    // Força atualização completa da playlist (recarrega tudo)
-    ipcRenderer.send('reload');
-  });
-
-  socket.on('updatePlaylist', () => {
-    // Atualiza playlist em background sem reiniciar o player
-    ipcRenderer.send('check-new-medias');
-  });
-
-  socket.on('logout', () => {
-    const folders = [
-      '.playerv2/imagens',
-      '.playerv2/templates_html5',
-      '.playerv2/config',
-      '.playerv2/playlist_cache',
-      '.playerv2/screenshots',
-      '.playerv2/videos',
-    ];
-
-    folders.forEach((folder) => {
-      ipcRenderer.send('removeFolder', folder);
-    });
-    ipcRenderer.send('close-app');
-  });
-
-  socket.on('scheduledPub', async ({ mediaObj }) => {
-    if (mediaObj.parametros) {
-      for (const parametro of Object.keys(mediaObj.parametros)) {
-        const parametroValue = mediaObj.parametros[parametro];
-        if (parametroValue.match(/jpg|jpeg|png|gif|webm|mp4|mp3/g)) {
-          const dir = getDirectory(parametroValue.split('.')[1]);
-
-          let homePath = home;
-          if (dir !== 'videos') {
-            homePath = homePath.replace('Users', 'Users\\').replace(/(\s+)/g, '\\$1');
-          }
-
-          const localPath = `${homePath}/.playerv2/${dir}/${parametroValue}`;
-
-          mediaObj.parametros[parametro] = localPath;
-        }
-      }
+  try {
+    // Se já existe uma instância, desconecta antes de criar uma nova
+    if (socketInstance) {
+      socketInstance.disconnect();
+      socketInstance = null;
     }
 
-    await playMedia(mediaObj);
-  });
+    const socketEndPoint = await getConfigKey('realTimePlaylistEndpoint');
+    console.log('Inicializando Socket.IO com endpoint:', socketEndPoint);
+    
+    if (!socketEndPoint) {
+      console.error('Socket.IO: Endpoint não encontrado na configuração!');
+      return null;
+    }
+    
+    // Permite fallback para polling caso websocket não funcione (comum em builds Linux)
+    const socket = io(socketEndPoint, { 
+      transports: ['websocket', 'polling'],
+      upgrade: true,
+      rememberUpgrade: false,
+      timeout: 20000,
+      reconnection: true,
+      reconnectionDelay: 1000,
+      reconnectionAttempts: 5,
+    });
 
-  socket.on('connect_error', (error) => {
-    console.error('Erro ao conectar socket:', error);
-  });
+    // Event listeners do socket
+    socket.on('connect', () => {
+      console.log('Socket.IO conectado com sucesso! Transport:', socket.io.engine.transport.name);
+    });
 
-  socket.on('disconnect', (reason) => {
-    console.log('Socket desconectado:', reason);
-  });
+    socket.on('exitApp', () => {
+      ipcRenderer.send('close-app');
+    });
 
-  socket.emit('subscribe', hash);
+    socket.on('forcePlaylist', () => {
+      // Força atualização completa da playlist (recarrega tudo)
+      ipcRenderer.send('reload');
+    });
 
-  socketInstance = socket;
-  return socket;
+    socket.on('updatePlaylist', () => {
+      // Atualiza playlist em background sem reiniciar o player
+      console.log('Socket.IO: Evento updatePlaylist recebido, iniciando download de novas mídias...');
+      ipcRenderer.send('check-new-medias');
+    });
+
+    socket.on('logout', () => {
+      const folders = [
+        '.playerv2/imagens',
+        '.playerv2/templates_html5',
+        '.playerv2/config',
+        '.playerv2/playlist_cache',
+        '.playerv2/screenshots',
+        '.playerv2/videos',
+      ];
+
+      folders.forEach((folder) => {
+        ipcRenderer.send('removeFolder', folder);
+      });
+      ipcRenderer.send('close-app');
+    });
+
+    socket.on('scheduledPub', async ({ mediaObj }) => {
+      if (mediaObj.parametros) {
+        for (const parametro of Object.keys(mediaObj.parametros)) {
+          const parametroValue = mediaObj.parametros[parametro];
+          if (parametroValue.match(/jpg|jpeg|png|gif|webm|mp4|mp3/g)) {
+            const dir = getDirectory(parametroValue.split('.')[1]);
+
+            let homePath = home;
+            if (dir !== 'videos') {
+              homePath = homePath.replace('Users', 'Users\\').replace(/(\s+)/g, '\\$1');
+            }
+
+            const localPath = `${homePath}/.playerv2/${dir}/${parametroValue}`;
+
+            mediaObj.parametros[parametro] = localPath;
+          }
+        }
+      }
+
+      await playMedia(mediaObj);
+    });
+
+    socket.on('connect_error', (error) => {
+      console.error('Erro ao conectar socket:', error);
+    });
+
+    socket.on('disconnect', (reason) => {
+      console.log('Socket desconectado:', reason);
+    });
+
+    socket.emit('subscribe', hash);
+    console.log('Socket.IO: Subscribe enviado com hash:', hash);
+
+    socketInstance = socket;
+    return socket;
+  } catch (error) {
+    console.error('Socket.IO: Erro ao inicializar socket:', error);
+    return null;
+  }
 };
 
 /**
