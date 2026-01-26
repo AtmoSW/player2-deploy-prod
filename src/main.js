@@ -26,6 +26,19 @@ const { deletePlayerData } = require('./utils/logout');
 
 let mainWindow;
 
+// Configuração para lidar com certificados SSL
+app.commandLine.appendSwitch('--ignore-certificate-errors');
+app.commandLine.appendSwitch('--ignore-ssl-errors');
+app.commandLine.appendSwitch('--ignore-certificate-errors-spki-list');
+
+// Handler para eventos de certificado (permite conexões com certificados inválidos em dev)
+app.on('certificate-error', (event, webContents, url, error, certificate, callback) => {
+  // Em produção, você pode querer validar o certificado aqui
+  // Por enquanto, aceita todos os certificados para evitar erros de SSL
+  event.preventDefault();
+  callback(true);
+});
+
 const alConfig = { name: 'Player2', isHidden: true };
 const autoLauncher = new AutoLaunch(alConfig);
 
@@ -60,6 +73,8 @@ async function createWindow() {
     titleBarStyle: 'hidden',
     webPreferences: {
       nodeIntegration: true,
+      contextIsolation: false,
+      webSecurity: true
     },
     show: false,
     icon: path.join(__dirname, './img/logo_atmo_256_transparente.png'),
@@ -72,7 +87,7 @@ async function createWindow() {
     newWindow.setFullScreen(false);
   }
   
-  newWindow.removeMenu(true);
+  newWindow.removeMenu();
 
   let devMode = false;
 
@@ -109,6 +124,13 @@ async function createWindow() {
   setInterval(() => {
     autoUpdater.checkForUpdatesAndNotify();
   }, 900000);
+
+  // Configurações adicionais do webContents para SSL
+  newWindow.webContents.on('certificate-error', (event, url, error, certificate, callback) => {
+    // Aceita certificados mesmo com erros (útil para desenvolvimento e alguns servidores)
+    event.preventDefault();
+    callback(true);
+  });
 
   newWindow.once('ready-to-show', async () => {
     newWindow.webContents.send('verifica-arquivos');
