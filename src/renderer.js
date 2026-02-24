@@ -14,6 +14,15 @@ const { infoLog } = require('./utils/loggers');
 // Comandos
 playerCommands();
 
+ipcRenderer.on('system-resume', async () => {
+  infoLog('Retorno da suspensão detectado. Reinicializando conexão Socket.IO...');
+  const hasHash = await getInitialHash();
+  if (hasHash) {
+    await initializeSocket(hasHash);
+    ipcRenderer.send('check-new-medias');
+  }
+});
+
 ipcRenderer.on('verifica-arquivos', async () => {
   await verificaArquivos();
 });

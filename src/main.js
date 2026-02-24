@@ -1,5 +1,5 @@
 const {
-  app, BrowserWindow, ipcMain, globalShortcut, shell,
+  app, BrowserWindow, ipcMain, globalShortcut, shell, powerMonitor,
 } = require('electron');
 const axios = require('./http/axiosConfig');
 const os = require('os');
@@ -144,6 +144,20 @@ async function createWindow() {
 
 app.whenReady().then(createWindow).then((win) => {
   mainWindow = win;
+
+  powerMonitor.on('suspend', () => {
+    infoLog('Sistema entrou em modo de suspensão/descanso.');
+  });
+
+  powerMonitor.on('resume', () => {
+    infoLog('Sistema retornou da suspensão. Aguardando a rede reiniciar (10s)...');
+    setTimeout(() => {
+      if (mainWindow) {
+        mainWindow.webContents.send('system-resume');
+        infoLog('Evento system-resume enviado ao renderer.');
+      }
+    }, 10000);
+  });
 });
 
 ipcMain.on('exit-app', () => {
