@@ -227,6 +227,70 @@ ipcMain.on('check-new-medias', async () => {
   }
 });
 
+const robot = require('robotjs');
+
+ipcMain.on('remote-control-action', (event, action) => {
+  if (!mainWindow) return;
+
+  const bounds = mainWindow.getBounds();
+  
+  if (action.type.startsWith('mouse')) {
+    // Calcula a posição real na tela somando as coordenadas da janela
+    const x = Math.round((action.x * bounds.width) + bounds.x);
+    const y = Math.round((action.y * bounds.height) + bounds.y);
+
+    try {
+      if (action.type === 'mousemove') {
+        robot.moveMouse(x, y);
+      } else if (action.type === 'mousedown') {
+        robot.moveMouse(x, y);
+        robot.mouseToggle('down', action.button);
+      } else if (action.type === 'mouseup') {
+        robot.moveMouse(x, y);
+        robot.mouseToggle('up', action.button);
+      }
+    } catch (e) {
+      console.error(`[RemoteControl] Erro no robotjs (mouse):`, e);
+    }
+  } else if (action.type.startsWith('key')) {
+    let key = action.key.toLowerCase();
+
+    
+    // Mapeamento básico de teclas do browser para o robotjs
+    const keyMap = {
+      'arrowup': 'up',
+      'arrowdown': 'down',
+      'arrowleft': 'left',
+      'arrowright': 'right',
+      'escape': 'escape',
+      'enter': 'enter',
+      'tab': 'tab',
+      'backspace': 'backspace',
+      'delete': 'delete',
+      ' ': 'space',
+      'space': 'space',
+      'shift': 'shift',
+      'control': 'control',
+      'alt': 'alt',
+      'meta': 'command'
+    };
+
+    if (keyMap[key]) {
+      key = keyMap[key];
+    }
+    
+    try {
+      if (action.type === 'keydown') {
+        robot.keyToggle(key, 'down');
+      } else if (action.type === 'keyup') {
+        robot.keyToggle(key, 'up');
+      }
+    } catch (e) {
+      console.log(`robotjs ignorou a tecla não suportada: ${key}`);
+    }
+  }
+});
+
 ipcMain.on('reload', async () => {
   const newWindow = await createWindow();
   mainWindow.close();

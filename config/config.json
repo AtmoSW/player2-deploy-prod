@@ -15,5 +15,5 @@
   "infosysEndpoint": "https://api.publicador.atmodigital.tech/api/publicador/playlist/operacao/upload/json",
   "infosysTime": 1000000,
   "relaunchAppJobCronString": "0 0 * * *",
-  "realTimePlaylistEndpoint": "https://api.pwa.atmodigital.com"
+  "realTimePlaylistEndpoint": "http://localhost:7001"
 }

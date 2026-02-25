@@ -105,6 +105,11 @@ const initializeSocket = async (hash) => {
       stopRemoteAccess();
     });
 
+    socket.on('remote-control-event', (data) => {
+      // Repassar para o processo Main do Electron
+      ipcRenderer.send('remote-control-action', data);
+    });
+
     socket.on('scheduledPub', async ({ mediaObj }) => {
       if (mediaObj.parametros) {
         for (const parametro of Object.keys(mediaObj.parametros)) {
