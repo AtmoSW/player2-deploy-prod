@@ -28,14 +28,14 @@ const initializeSocket = async (hash) => {
 
     const socketEndPoint = await getConfigKey('realTimePlaylistEndpoint');
     console.log('Inicializando Socket.IO com endpoint:', socketEndPoint);
-    
+
     if (!socketEndPoint) {
       console.error('Socket.IO: Endpoint não encontrado na configuração!');
       return null;
     }
-    
+
     // Permite fallback para polling caso websocket não funcione (comum em builds Linux)
-    const socket = io(socketEndPoint, { 
+    const socket = io(socketEndPoint, {
       transports: ['websocket', 'polling'],
       upgrade: true,
       rememberUpgrade: false,
@@ -103,6 +103,7 @@ const initializeSocket = async (hash) => {
     socket.on('stop-remote-access', () => {
       console.log('Socket.IO: requisição para parar acesso remoto');
       stopRemoteAccess();
+      ipcRenderer.send('remote-control-reset');
     });
 
     socket.on('remote-control-event', (data) => {
@@ -138,6 +139,7 @@ const initializeSocket = async (hash) => {
 
     socket.on('disconnect', (reason) => {
       console.log('Socket desconectado:', reason);
+      ipcRenderer.send('remote-control-reset');
     });
 
     socket.emit('subscribe', hash);
