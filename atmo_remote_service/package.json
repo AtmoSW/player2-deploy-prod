@@ -1,0 +1,40 @@
+{
+  "name": "atmo_remote_service",
+  "version": "1.0.0",
+  "main": "main.js",
+  "scripts": {
+    "start": "npx electron .",
+    "dist": "electron-builder --win --linux"
+  },
+  "keywords": [],
+  "author": "Atmo Digital",
+  "license": "ISC",
+  "description": "ATMO Background Remote Access Service",
+  "dependencies": {
+    "@nut-tree-fork/nut-js": "^4.2.6",
+    "auto-launch": "^5.0.6",
+    "dotenv": "^17.3.1",
+    "electron": "^40.6.1",
+    "socket.io-client": "^4.8.3"
+  },
+  "devDependencies": {
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.atmo.remoteservice",
+    "productName": "ATMO Remote Service",
+    "mac": {
+      "target": "dmg"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "linux": {
+      "target": "AppImage"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}
