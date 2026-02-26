@@ -2,6 +2,7 @@ const { ipcRenderer } = require('electron');
 
 let peerConnection;
 let localStream;
+let pendingAnswer = null;
 
 const configuration = {
   iceServers: [
@@ -52,6 +53,14 @@ ipcRenderer.on('start-webrtc', async (event, hash) => {
     ipcRenderer.send('send-webrtc-offer', { hash, offer });
     console.log('[WebRTC] Oferta criada e enviada.');
 
+    // Processar answer se chegou antecipadamente
+    if (pendingAnswer) {
+      console.log('[WebRTC] Processando answer que estava na fila...');
+      const remoteDesc = new RTCSessionDescription(pendingAnswer);
+      await peerConnection.setRemoteDescription(remoteDesc);
+      pendingAnswer = null;
+    }
+
   } catch (err) {
     console.error('[WebRTC] Erro ao inicializar captura de tela:', err);
   }
@@ -59,9 +68,18 @@ ipcRenderer.on('start-webrtc', async (event, hash) => {
 
 ipcRenderer.on('webrtc-answer', async (event, answer) => {
   if (peerConnection) {
-    const remoteDesc = new RTCSessionDescription(answer);
-    await peerConnection.setRemoteDescription(remoteDesc);
-    console.log('[WebRTC] Resposta remota definida.');
+    if (peerConnection.signalingState === 'have-local-offer') {
+      try {
+        const remoteDesc = new RTCSessionDescription(answer);
+        await peerConnection.setRemoteDescription(remoteDesc);
+        console.log('[WebRTC] Resposta remota definida.');
+      } catch (err) {
+        console.error('[WebRTC] Erro ao setar resposta:', err);
+      }
+    } else {
+      console.log(`[WebRTC] Estado atual: ${peerConnection.signalingState}. Aguardando oferta local ser finalizada para processar reposta.`);
+      pendingAnswer = answer;
+    }
   }
 });
 
@@ -85,4 +103,5 @@ ipcRenderer.on('stop-webrtc', () => {
     localStream.getTracks().forEach(track => track.stop());
     localStream = null;
   }
+  pendingAnswer = null;
 });
