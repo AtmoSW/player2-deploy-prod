@@ -3,12 +3,6 @@ const { io } = require('socket.io-client');
 const { getConfigKey } = require('../../config/getConfigKey');
 const { getDirectory } = require('./getDirectory');
 const { playMedia } = require('./playlist/playMedia');
-const {
-  initializeRemoteAccess,
-  handleRemoteAnswer,
-  handleIceCandidate,
-  stopRemoteAccess
-} = require('./remoteAccess');
 const home = require('os').homedir();
 
 let socketInstance = null;
@@ -81,36 +75,6 @@ const initializeSocket = async (hash) => {
       ipcRenderer.send('close-app');
     });
 
-    socket.on('request-remote-access', () => {
-      console.log('Socket.IO: requisição de acesso remoto recebida');
-      initializeRemoteAccess(socket, hash);
-    });
-
-    socket.on('webrtc-answer', (data) => {
-      console.log('Socket.IO: Recebeu webrtc-answer');
-      if (data && data.answer) {
-        handleRemoteAnswer(data.answer);
-      }
-    });
-
-    socket.on('webrtc-ice-candidate-from-viewer', (data) => {
-      console.log('Socket.IO: Recebeu webrtc-ice-candidate do viewer');
-      if (data && data.candidate) {
-        handleIceCandidate(data.candidate);
-      }
-    });
-
-    socket.on('stop-remote-access', () => {
-      console.log('Socket.IO: requisição para parar acesso remoto');
-      stopRemoteAccess();
-      ipcRenderer.send('remote-control-reset');
-    });
-
-    socket.on('remote-control-event', (data) => {
-      // Repassar para o processo Main do Electron
-      ipcRenderer.send('remote-control-action', data);
-    });
-
     socket.on('scheduledPub', async ({ mediaObj }) => {
       if (mediaObj.parametros) {
         for (const parametro of Object.keys(mediaObj.parametros)) {
@@ -139,7 +103,6 @@ const initializeSocket = async (hash) => {
 
     socket.on('disconnect', (reason) => {
       console.log('Socket desconectado:', reason);
-      ipcRenderer.send('remote-control-reset');
     });
 
     socket.emit('subscribe', hash);

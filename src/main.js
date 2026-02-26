@@ -169,18 +169,15 @@ app.whenReady().then(createWindow).then((win) => {
   });
 });
 
-ipcMain.on('exit-app', async () => {
-  await releaseAllInputs();
+ipcMain.on('exit-app', () => {
   app.exit();
 });
 
-ipcMain.on('close-app', async (event) => {
-  await releaseAllInputs();
+ipcMain.on('close-app', (event) => {
   app.quit();
 });
 
-ipcMain.on('relaunch-app', async () => {
-  await releaseAllInputs();
+ipcMain.on('relaunch-app', () => {
   if (process.platform === 'linux') {
     const options = {};
     options.execPath = process.env.APPIMAGE;
@@ -232,182 +229,6 @@ ipcMain.on('check-new-medias', async () => {
     // Notifica o renderer para remover elementos do DOM que foram removidos da playlist
     mainWindow.webContents.send('remove-media-elements', result.removedIds);
   }
-});
-
-const { mouse, keyboard, Key, Button } = require('@nut-tree-fork/nut-js');
-
-// Configurações do nut-js para performance máxima
-mouse.config.mouseSpeed = 0; // Movimento instantâneo
-keyboard.config.autoDelayMs = 0; // Sem delay entre teclas
-
-let commandQueue = [];
-let isProcessing = false;
-
-// Função failsafe para garantir que nada fique "preso" (teclas ou botões)
-const releaseAllInputs = async () => {
-  console.log('[RemoteControl] Executando Hard Reset de entradas...');
-  commandQueue = []; // Limpa a fila imediatamente
-
-  const modifiers = [
-    Key.LeftControl, Key.RightControl,
-    Key.LeftShift, Key.RightShift,
-    Key.LeftAlt, Key.RightAlt,
-    Key.LeftSuper, Key.RightSuper,
-    Key.LeftCmd, Key.RightCmd
-  ];
-  for (const mod of modifiers) {
-    try {
-      await keyboard.releaseKey(mod);
-    } catch (e) { /* ignore */ }
-  }
-
-  const buttons = [Button.LEFT, Button.MIDDLE, Button.RIGHT];
-  for (const btn of buttons) {
-    try {
-      await mouse.releaseButton(btn);
-    } catch (e) { /* ignore */ }
-  }
-};
-
-const processQueueContext = async () => {
-  if (isProcessing || commandQueue.length === 0) return;
-  isProcessing = true;
-
-  try {
-    while (commandQueue.length > 0) {
-      // Pega o snapshot atual da fila
-      const currentBatch = [...commandQueue];
-      commandQueue = [];
-
-      // OTIMIZAÇÃO: Comprimir movimentos de mouse
-      // Se houver múltiplos mousemoves seguidos, mantém apenas o último
-      const optimized = [];
-      for (let i = 0; i < currentBatch.length; i++) {
-        const current = currentBatch[i];
-        const next = currentBatch[i + 1];
-        if (current.type === 'mousemove' && next && next.type === 'mousemove') {
-          continue;
-        }
-        optimized.push(current);
-      }
-
-      const bounds = mainWindow.getBounds();
-      const isMac = process.platform === 'darwin';
-
-      for (const action of optimized) {
-        try {
-          if (action.type.startsWith('mouse')) {
-            const x = Math.round((action.x * bounds.width) + bounds.x);
-            const y = Math.round((action.y * bounds.height) + bounds.y);
-
-            // Mapeamento extra-robusto para cobrir diversos padrões (DOM vs jQuery vs Legado)
-            const getButton = (btn) => {
-              // Converte para string e limpa, para aceitar tanto "left" quanto 0
-              const sBtn = String(btn).toLowerCase().trim();
-              const nBtn = Number(sBtn);
-
-              if (sBtn === 'left' || nBtn === 0) return Button.LEFT;
-              if (sBtn === 'middle' || nBtn === 1 || nBtn === 4) return Button.MIDDLE;
-              if (sBtn === 'right' || nBtn === 2 || nBtn === 3) return Button.RIGHT;
-
-              console.log(`[RemoteControl] MouseEvent - Original: ${btn}, Mapeado: LEFT (fallback)`);
-              return Button.LEFT; // Fallback seguro
-            };
-
-            if (action.type === 'mousemove') {
-              await mouse.setPosition({ x, y });
-            } else if (action.type === 'mousedown') {
-              await mouse.setPosition({ x, y });
-              await mouse.pressButton(getButton(action.button));
-            } else if (action.type === 'mouseup') {
-              await mouse.setPosition({ x, y });
-              await mouse.releaseButton(getButton(action.button));
-            }
-          } else if (action.type.startsWith('key')) {
-            const keyStr = action.key.toLowerCase();
-            const keyMap = {
-              'arrowup': Key.Up, 'arrowdown': Key.Down, 'arrowleft': Key.Left, 'arrowright': Key.Right,
-              'escape': Key.Escape, 'enter': Key.Enter, 'tab': Key.Tab,
-              'backspace': Key.Backspace, 'delete': Key.Delete, ' ': Key.Space, 'space': Key.Space,
-              'shift': Key.LeftShift, 'control': Key.LeftControl, 'alt': Key.LeftAlt,
-              'meta': isMac ? Key.LeftCmd : Key.LeftSuper,
-              'super': isMac ? Key.LeftCmd : Key.LeftSuper,
-              'command': Key.LeftCmd
-            };
-
-            let key = keyMap[keyStr];
-            if (!key && keyStr.length === 1) {
-              const charCode = keyStr.toUpperCase().charCodeAt(0);
-              if (charCode >= 65 && charCode <= 90) {
-                key = Key[keyStr.toUpperCase()];
-              } else if (keyStr >= '0' && keyStr <= '9') {
-                key = Key[`Num${keyStr}`];
-              }
-            }
-
-            if (key !== undefined) {
-              // SEGURANÇA: Bloquear combinações que podem reiniciar ou travar o sistema
-              const isModifierPressed = action.ctrlKey || action.altKey || action.shiftKey || action.metaKey;
-              const systemKeys = ['escape', 'f4', 'delete', 'backspace', 'u', 'r']; // Teclas sensíveis
-
-              if (isModifierPressed) {
-                const combined = `${action.ctrlKey ? 'Ctrl+' : ''}${action.altKey ? 'Alt+' : ''}${keyStr}`;
-
-                // Bloqueio explícito de Ctrl+Alt+Del e Ctrl+Alt+Backspace e Ctrl+Alt+T
-                if (action.ctrlKey && action.altKey && (keyStr === 'delete' || keyStr === 'backspace' || keyStr === 't')) {
-                  console.warn(`[RemoteControl] BLOQUEADO: Atalho de sistema perigoso: ${combined}`);
-                  continue;
-                }
-
-                // Bloqueio de Alt+F4 (fechar janelas)
-                if (action.altKey && keyStr === 'f4') {
-                  console.warn('[RemoteControl] BLOQUEADO: Alt+F4');
-                  continue;
-                }
-              }
-
-              if (action.type === 'keydown') {
-                console.log(`[RemoteControl] KeyDown: ${keyStr}`);
-                await keyboard.pressKey(key);
-              } else if (action.type === 'keyup') {
-                await keyboard.releaseKey(key);
-              }
-            }
-          }
-        } catch (e) {
-          console.error(`[RemoteControl] Erro na ação ${action.type}:`, e.message);
-          // Se ocorrer erro em tecla, tenta liberar modificadores por segurança
-          if (action.type.startsWith('key')) await releaseAllModifiers();
-        }
-      }
-    }
-  } catch (fatal) {
-    console.error('[RemoteControl] Erro fatal no processamento:', fatal);
-    await releaseAllInputs();
-  } finally {
-    isProcessing = false;
-    // Checa se novos itens chegaram durante o processamento
-    if (commandQueue.length > 0) processQueueContext();
-  }
-};
-
-ipcMain.on('remote-control-action', (event, actionData) => {
-  if (!mainWindow) return;
-  const actionsToAdd = Array.isArray(actionData) ? actionData : [actionData];
-
-  // Limite de segurança para o buffer (evita memória infinita se o hardware travar)
-  if (commandQueue.length > 1000) {
-    commandQueue = commandQueue.slice(-100); // Mantém apenas os 100 mais recentes
-    console.warn('[RemoteControl] Buffer excedido! Limpando comandos antigos.');
-    releaseAllInputs();
-  }
-
-  commandQueue.push(...actionsToAdd);
-  processQueueContext();
-});
-
-ipcMain.on('remote-control-reset', () => {
-  releaseAllInputs();
 });
 
 ipcMain.on('reload', async () => {
@@ -522,11 +343,9 @@ ipcMain.on('logout', async () => {
     infoLog('Executando logout - deletando dados do player...');
     await deletePlayerData();
     infoLog('Logout concluído com sucesso');
-    await releaseAllInputs();
     app.quit();
   } catch (err) {
     errorLog(`Erro ao executar logout: ${err.message}`);
-    await releaseAllInputs();
     app.quit();
   }
 });
