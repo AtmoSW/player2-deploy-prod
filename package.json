@@ -14,7 +14,9 @@
     "dist": "electron-builder --linux --c.productName=DSPlayer2 && node ./scripts/createLinuxInstaller.js",
     "dist:ubuntu16": "electron-builder --linux --c.productName=DSPlayer2 && python3 ./scripts/createLinuxInstaller.py",
     "publish": "build -p always",
-    "build:remote": "npm run dist --prefix atmo_remote_service"
+    "build:remote": "npm run dist --prefix atmo_remote_service",
+    "build:remote:linux": "npm run dist:linux --prefix atmo_remote_service",
+    "build:remote:win": "npm run dist:win --prefix atmo_remote_service"
   },
   "repository": {
     "type": "git",

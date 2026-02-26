@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, desktopCapturer } = require('electron');
+const { app, BrowserWindow, ipcMain, desktopCapturer, Tray, Menu, screen } = require('electron');
 const { io } = require('socket.io-client');
 const { mouse, keyboard, Key, Button } = require('@nut-tree-fork/nut-js');
 const AutoLaunch = require('auto-launch');
@@ -14,10 +14,30 @@ if (app && app.commandLine) {
   app.commandLine.appendSwitch('--ignore-certificate-errors');
 }
 
-let hiddenWindow;
+let mainWindow;
+let tray = null;
 let socket;
 let commandQueue = [];
 let isProcessing = false;
+let currentHash = null;
+let isWebRTCActive = false;
+let isSocketConnected = false;
+
+// Função para enviar status consolidado para a UI
+const updateUIStatus = () => {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    const statusData = {
+      socketConnected: isSocketConnected,
+      webrtcActive: isWebRTCActive,
+      hash: currentHash
+    };
+    console.log('[RemoteService] Enviando status para UI:', statusData);
+    mainWindow.webContents.send('update-status', statusData);
+  }
+};
+
+// Intervalo de segurança para garantir sincronia da UI
+setInterval(updateUIStatus, 5000);
 
 // Configuração do AutoLaunch para iniciar oculto junto ao SO
 const serviceAutoLauncher = new AutoLaunch({
@@ -34,11 +54,11 @@ const releaseAllInputs = async () => {
   commandQueue = [];
   const modifiers = [Key.LeftControl, Key.LeftShift, Key.LeftAlt, Key.LeftCmd];
   for (const mod of modifiers) {
-    try { await keyboard.releaseKey(mod); } catch (e) {}
+    try { await keyboard.releaseKey(mod); } catch (e) { }
   }
   const buttons = [Button.LEFT, Button.MIDDLE, Button.RIGHT];
   for (const btn of buttons) {
-    try { await mouse.releaseButton(btn); } catch (e) {}
+    try { await mouse.releaseButton(btn); } catch (e) { }
   }
 };
 
@@ -61,7 +81,6 @@ const processQueueContext = async () => {
       }
 
       // Obtém resolução real via Electron Screen
-      const { screen } = require('electron');
       const primaryDisplay = screen.getPrimaryDisplay();
       const { width, height } = primaryDisplay.size;
       const isMac = process.platform === 'darwin';
@@ -86,8 +105,8 @@ const processQueueContext = async () => {
               await mouse.setPosition({ x, y });
               await mouse.pressButton(getButton(action.button));
             } else if (action.type === 'mouseup') {
-               await mouse.setPosition({ x, y });
-               await mouse.releaseButton(getButton(action.button));
+              await mouse.setPosition({ x, y });
+              await mouse.releaseButton(getButton(action.button));
             }
           } else if (action.type.startsWith('key')) {
             const keyStr = action.key.toLowerCase();
@@ -121,7 +140,10 @@ const processQueueContext = async () => {
     await releaseAllInputs();
   } finally {
     isProcessing = false;
-    if (commandQueue.length > 0) processQueueContext();
+    if (commandQueue.length > 0) {
+      // Pequeno respiro para o event loop não travar o processo principal
+      setImmediate(processQueueContext);
+    }
   }
 };
 
@@ -140,10 +162,12 @@ const getMachineHash = () => {
 };
 
 const initializeSocket = (hash) => {
+  currentHash = hash;
+  updateUIStatus();
   // Lendo do player parent ou usando env
   const endpoint = "https://api.pwa.atmodigital.com";
   console.log(`[RemoteService] Conectando ao socket ${endpoint} como ${hash}...`);
-  
+
   socket = io(endpoint, {
     transports: ['websocket', 'polling'],
     reconnection: true,
@@ -153,7 +177,16 @@ const initializeSocket = (hash) => {
 
   socket.on('connect', () => {
     console.log('[RemoteService] Conectado ao servidor.');
+    isSocketConnected = true;
+    updateUIStatus();
     socket.emit('subscribe', hash);
+  });
+
+  socket.on('disconnect', () => {
+    console.log('[RemoteService] Socket desconectado. Limpando estados...');
+    isSocketConnected = false;
+    isWebRTCActive = false; // Reset de segurança
+    updateUIStatus();
   });
 
   socket.on('remote-control-event', (data) => {
@@ -169,42 +202,69 @@ const initializeSocket = (hash) => {
   socket.on('stop-remote-access', () => {
     console.log('[RemoteService] Parando acesso remoto.');
     releaseAllInputs();
-    if (hiddenWindow) {
-      hiddenWindow.webContents.send('stop-webrtc');
+    isWebRTCActive = false;
+    updateUIStatus();
+    if (mainWindow) {
+      mainWindow.webContents.send('stop-webrtc');
     }
   });
 
   socket.on('request-remote-access', () => {
+    if (isWebRTCActive) {
+      console.warn('[RemoteService] Acesso solicitado mas já existe uma sessão ativa. Ignorando...');
+      return;
+    }
     console.log('[RemoteService] Acesso remoto solicitado. Iniciando WebRTC...');
-    if (hiddenWindow) {
-      hiddenWindow.webContents.send('start-webrtc', hash);
+    isWebRTCActive = true;
+    updateUIStatus();
+    if (mainWindow) {
+      mainWindow.webContents.send('start-webrtc', hash);
     }
   });
 
   socket.on('webrtc-answer', (data) => {
-    if (hiddenWindow && data && data.answer) {
-      hiddenWindow.webContents.send('webrtc-answer', data.answer);
+    if (mainWindow && data && data.answer) {
+      mainWindow.webContents.send('webrtc-answer', data.answer);
     }
   });
 
   socket.on('webrtc-ice-candidate-from-viewer', (data) => {
-    if (hiddenWindow && data && data.candidate) {
-      hiddenWindow.webContents.send('webrtc-ice-candidate', data.candidate);
+    if (mainWindow && data && data.candidate) {
+      mainWindow.webContents.send('webrtc-ice-candidate', data.candidate);
     }
   });
 };
 
-const createHiddenWindow = () => {
-  hiddenWindow = new BrowserWindow({
-    show: false, // Fundamental: Oculta a janela completamente
+const createMainWindow = () => {
+  mainWindow = new BrowserWindow({
+    width: 450,
+    height: 600,
+    show: true,
+    resizable: false,
+    icon: path.join(__dirname, 'icon.png'), // Ícone da Janela
     webPreferences: {
       nodeIntegration: true,
       contextIsolation: false,
-      backgroundThrottling: false // Evita que o stream caia se o OS minimizar a CPU
+      backgroundThrottling: false
     }
   });
 
-  hiddenWindow.loadFile('index.html');
+  // Carrega a interface
+  mainWindow.loadFile('index.html');
+
+  // Ao finalizar o carregamento, envia o status inicial
+  mainWindow.webContents.on('did-finish-load', () => {
+    updateUIStatus();
+  });
+
+  // Lógica de Segundo Plano: Intercepta fechamento
+  mainWindow.on('close', (event) => {
+    if (!app.isQuitting) {
+      event.preventDefault();
+      mainWindow.hide();
+    }
+    return false;
+  });
 
   const hash = getMachineHash();
   if (hash) {
@@ -213,13 +273,37 @@ const createHiddenWindow = () => {
     console.error('[RemoteService] Hash não encontrado. O serviço precisa rodar como par do player.');
   }
 
-  // Recebendo chamadas IPC da janela oculta (WebRTC callbacks)
+  // Configuração do Tray (Ícone de Bandeja)
+  tray = new Tray(path.join(__dirname, 'icon.png'));
+  const contextMenu = Menu.buildFromTemplate([
+    { label: 'Abrir Painel', click: () => { mainWindow.show(); } },
+    { type: 'separator' },
+    {
+      label: 'Sair Completamente', click: () => {
+        app.isQuitting = true;
+        app.quit();
+      }
+    }
+  ]);
+  tray.setToolTip('ATMO Remote Service');
+  tray.setContextMenu(contextMenu);
+  tray.on('double-click', () => {
+    mainWindow.show();
+  });
+
+  // Recebendo chamadas IPC (WebRTC callbacks)
   ipcMain.on('send-webrtc-offer', (event, { hash, offer }) => {
     if (socket) socket.emit('webrtc-offer', { hash, offer });
   });
 
   ipcMain.on('send-webrtc-ice-candidate', (event, { hash, candidate }) => {
     if (socket) socket.emit('webrtc-ice-candidate-from-player', { hash, candidate });
+  });
+
+  ipcMain.on('webrtc-state-update', (event, { active }) => {
+    console.log(`[RemoteService] WebRTC reportou estado: ${active ? 'Ativo' : 'Inativo'}`);
+    isWebRTCActive = active;
+    updateUIStatus();
   });
 
   ipcMain.handle('get-desktop-sources', async () => {
@@ -232,8 +316,15 @@ const createHiddenWindow = () => {
   });
 };
 
-app.whenReady().then(createHiddenWindow);
+app.whenReady().then(createMainWindow);
+
+app.on('activate', () => {
+  if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
+  else mainWindow.show();
+});
 
 app.on('window-all-closed', () => {
-  // Impede fechamento manual no Mac
+  if (process.platform !== 'darwin') {
+    // Não encerra o app, mantém no Tray
+  }
 });

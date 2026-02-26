@@ -1,10 +1,38 @@
 <!DOCTYPE html>
 <html>
+
 <head>
-    <title>ATMO Remote Service (Headless)</title>
+    <meta charset="UTF-8">
+    <title>ATMO Remote Service</title>
+    <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
-    <!-- Este HTML roda de forma invisível no sistema apenas para hospedar a engine do WebRTC (Chromium) -->
+    <div class="container">
+        <img src="icon.png" alt="ATMO Logo" class="logo">
+        <h1>ATMO Remote SERVICE</h1>
+
+        <div id="socket-status" class="status-badge status-offline">
+            <div class="pulse"></div>
+            <span id="socket-text">Desconectado</span>
+        </div>
+
+        <div class="info-box">
+            <span class="label">ID DO DISPOSITIVO</span>
+            <span id="device-hash">Carregando...</span>
+        </div>
+
+        <div class="connection-info">
+            <span id="connection-count" class="label">STATUS DA SESSÃO</span>
+            <span id="session-status">Ninguém conectado</span>
+            <div id="remote-warning" class="remote-active">Acesso Remoto em Andamento</div>
+        </div>
+
+        <div class="footer">
+            Versão 1.0.0
+        </div>
+    </div>
     <script src="preload.js"></script>
 </body>
+
 </html>

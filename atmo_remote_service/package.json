@@ -4,7 +4,9 @@
   "main": "main.js",
   "scripts": {
     "start": "npx electron .",
-    "dist": "electron-builder --win --linux"
+    "dist": "electron-builder --win --linux",
+    "dist:linux": "electron-builder --linux",
+    "dist:win": "electron-builder --win"
   },
   "keywords": [],
   "author": "Atmo Digital",
@@ -14,10 +16,10 @@
     "@nut-tree-fork/nut-js": "^4.2.6",
     "auto-launch": "^5.0.6",
     "dotenv": "^17.3.1",
-    "electron": "^40.6.1",
     "socket.io-client": "^4.8.3"
   },
   "devDependencies": {
+    "electron": "^40.6.1",
     "electron-builder": "^24.13.3"
   },
   "build": {
