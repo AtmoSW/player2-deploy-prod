@@ -8,6 +8,7 @@ const { getHash } = require('../../globalState');
 const { saveReferenceFile } = require('../../http/downloadReferenceFile');
 const { infoLog, errorLog } = require('../loggers');
 const { insertPlaylistInJson } = require('./playlistDataConverter');
+const { isSupportedMediaPath } = require('../mediaExtensions');
 
 const checkNewMedias = async () => {
   try {
@@ -53,7 +54,7 @@ const checkNewMedias = async () => {
         if (media.parametros) {
           for (const parametro of Object.keys(media.parametros)) {
             const parametroValue = media.parametros[parametro];
-            if (parametroValue && typeof parametroValue === 'string' && parametroValue.match(/jpg|jpeg|png|gif|webm|mp4|mp3/g)) {
+            if (parametroValue && typeof parametroValue === 'string' && isSupportedMediaPath(parametroValue)) {
               const parametroParts = parametroValue.split('/');
               if (parametroParts.length >= 4) {
                 const file = parametroParts[3].split('.')[0];

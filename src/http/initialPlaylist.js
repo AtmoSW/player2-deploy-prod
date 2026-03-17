@@ -12,6 +12,7 @@ const { executionLog, infoLog } = require('../utils/loggers');
 const { getDirectory } = require('../utils/getDirectory');
 const { insertPlaylistInJson } = require('../utils/playlist/playlistDataConverter');
 const { readFileAsJson } = require('../utils/readFileAsJson');
+const { isSupportedMediaPath } = require('../utils/mediaExtensions');
 
 const initialPlaylist = async (window) => {
   try {
@@ -60,7 +61,7 @@ const initialPlaylist = async (window) => {
         if (media.parametros) {
           for (const parametro of Object.keys(media.parametros)) {
             const parametroValue = media.parametros[parametro];
-            if (parametroValue && typeof parametroValue === 'string' && parametroValue.match(/jpg|jpeg|png|gif|webm|mp4|mp3/g)) {
+            if (parametroValue && typeof parametroValue === 'string' && isSupportedMediaPath(parametroValue)) {
               const parametroParts = parametroValue.split('/');
               if (parametroParts.length >= 4) {
                 const file = parametroParts[3].split('.')[0];
