@@ -31,6 +31,24 @@ app.commandLine.appendSwitch('--ignore-certificate-errors');
 app.commandLine.appendSwitch('--ignore-ssl-errors');
 app.commandLine.appendSwitch('--ignore-certificate-errors-spki-list');
 
+// Aceleração de hardware para decodificação de vídeo (crítico para hardware fraco como J4005)
+// Sem esses flags o Chromium decodifica VP9/H264 em software, usando 100% de CPU
+app.commandLine.appendSwitch('ignore-gpu-blocklist');             // Usa GPU mesmo em hardware com drivers problemáticos
+app.commandLine.appendSwitch('enable-gpu-rasterization');         // Rasterização via GPU (reduz carga na CPU)
+app.commandLine.appendSwitch('enable-zero-copy');                 // Frames de vídeo ficam na GPU sem copiar para RAM
+app.commandLine.appendSwitch('enable-accelerated-video-decode'); // Habilita decodificação de vídeo por hardware
+
+// Linux: VAAPI (Intel Media Driver) para decode VP9/H264 por hardware
+if (process.platform === 'linux') {
+  app.commandLine.appendSwitch('enable-features', 'VaapiVideoDecoder,VaapiVideoEncoder,CanvasOopRasterization');
+  app.commandLine.appendSwitch('use-gl', 'egl');
+}
+
+// Windows: D3D11 para decode por hardware
+if (process.platform === 'win32') {
+  app.commandLine.appendSwitch('enable-features', 'D3D11VideoDecoder,CanvasOopRasterization');
+}
+
 // Handler para eventos de certificado (permite conexões com certificados inválidos em dev)
 app.on('certificate-error', (event, webContents, url, error, certificate, callback) => {
   // Em produção, você pode querer validar o certificado aqui
