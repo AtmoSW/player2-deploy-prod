@@ -3,6 +3,7 @@ const { createElement, removeElement } = require('./elements');
 const { getSkipMedia, setSkipMedia } = require('../../globalState');
 const { errorLog } = require('../loggers');
 const { verifyDate } = require('../verifyDate');
+const { logPlay } = require('../playLogService');
 const home = require('os').homedir();
 const fs = require('fs');
 
@@ -129,6 +130,9 @@ const playMedia = async (media) => {
       }, 100);
     });
     console.log(`saiu do timeout da midia ${media.id}`);
+
+    // Registra o log de play (proof of play)
+    logPlay(media);
 
     removeElement(media.id, media?.real_time);
   } catch (e) {

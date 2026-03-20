@@ -6,6 +6,7 @@ const { recordWebcam } = require('./recordWebcam');
 const { recordAudio } = require('./recordMicrophone');
 const { infosys } = require('./infosys');
 const { infoLog } = require('../utils/loggers');
+const { flushLogs } = require('../utils/playLogService');
 
 // Armazena os IDs dos intervalos para cleanup
 const intervalIds = [];
@@ -115,6 +116,17 @@ const startJobs = async () => {
   // await recordVideoJob();
   // await infosysJob();
   // await recordAudioJob();
+  await flushPlayLogsJob();
+};
+
+const flushPlayLogsJob = async () => {
+  const time = await getConfigKey('playLogFlushTime') ?? 300000; // 5 minutos padrão
+  const intervalId = setInterval(async () => {
+    await flushLogs();
+  }, time);
+  
+  intervalIds.push(intervalId);
+  return intervalId;
 };
 
 module.exports = { startJobs, cleanupJobs };
