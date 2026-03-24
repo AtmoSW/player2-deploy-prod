@@ -30,6 +30,10 @@ const createElement = async (tag, src, id, realTime = false) => {
 
     element.src = src;
 
+    if (tag === 'iframe') {
+      element.setAttribute('allow', 'compute-pressure; autoplay; fullscreen; encrypted-media');
+    }
+
     // if (tag === 'iframe') {
     //   const srcWithoutQueryString = src.split('?')[0];
     //   const templateWithWebcam = await isTemplateWithWebcam(srcWithoutQueryString);

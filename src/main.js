@@ -1,5 +1,5 @@
 const {
-  app, BrowserWindow, ipcMain, globalShortcut, shell, powerMonitor,
+  app, BrowserWindow, ipcMain, globalShortcut, shell, powerMonitor, session,
 } = require('electron');
 const axios = require('./http/axiosConfig');
 const os = require('os');
@@ -25,6 +25,9 @@ const { fileExists } = require('./utils/checkIfFileExists');
 const { deletePlayerData } = require('./utils/logout');
 
 let mainWindow;
+
+// Permite autoplay com áudio sem interação do usuário (necessário para lives e vídeos com som)
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 // Configuração para lidar com certificados SSL
 app.commandLine.appendSwitch('--ignore-certificate-errors');
@@ -160,8 +163,40 @@ async function createWindow() {
   return newWindow;
 }
 
-app.whenReady().then(createWindow).then((win) => {
+app.whenReady().then(createWindow).then(async (win) => {
   mainWindow = win;
+
+  const playlistEndpoint = await getConfigKey('playlistEndpoint');
+  const apiOrigin = new URL(playlistEndpoint).origin;
+
+  // Injeta o parâmetro origin na URL do embed do YouTube
+  session.defaultSession.webRequest.onBeforeRequest(
+    { urls: ['*://www.youtube.com/embed/*', '*://www.youtube-nocookie.com/embed/*'] },
+    (details, callback) => {
+      const url = new URL(details.url);
+      let changed = false;
+      if (!url.searchParams.has('origin')) {
+        url.searchParams.set('origin', apiOrigin);
+        changed = true;
+      }
+      callback(changed ? { redirectURL: url.toString() } : {});
+    },
+  );
+
+  // Substitui Referer/Origin inválidos (file://) nas requisições ao YouTube
+  session.defaultSession.webRequest.onBeforeSendHeaders(
+    { urls: ['*://*.youtube.com/*', '*://*.youtube-nocookie.com/*', '*://*.ytimg.com/*', '*://*.googlevideo.com/*'] },
+    (details, callback) => {
+      const headers = { ...details.requestHeaders };
+      const refererKey = Object.keys(headers).find((k) => k.toLowerCase() === 'referer') || 'Referer';
+      const referer = headers[refererKey] || '';
+      if (!referer || referer.startsWith('file://')) {
+        headers[refererKey] = `${apiOrigin}/`;
+        headers['Origin'] = apiOrigin;
+      }
+      callback({ requestHeaders: headers });
+    },
+  );
 
   powerMonitor.on('suspend', () => {
     infoLog('Sistema entrou em modo de suspensão/descanso.');
