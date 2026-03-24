@@ -121,6 +121,11 @@ ipcRenderer.on('play-prioritary-media', async (event, media) => {
   ipcRenderer.send('get-playlist');
 });
 
+// Pula para a próxima mídia quando um subframe (iframe/template) falha ao carregar
+ipcRenderer.on('subframe-load-failed', () => {
+  setSkipMedia(true);
+});
+
 // Remove elementos do DOM quando mídias são removidas da playlist
 ipcRenderer.on('remove-media-elements', (event, removedIds) => {
   const { removeElement } = require('./utils/playlist/elements');

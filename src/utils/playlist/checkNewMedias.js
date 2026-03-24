@@ -98,11 +98,18 @@ const checkNewMedias = async () => {
 
     const currentPlaylist = getPlaylist();
     
-    // Comparação otimizada: verifica tamanho primeiro, depois compara IDs e MD5Hash
-    const hasChanged = currentPlaylist.length !== playlistMedias.length 
+    // Comparação: verifica tamanho, IDs, MD5Hash, arquivo, duração, horário agendado e parâmetros de template
+    const hasChanged = currentPlaylist.length !== playlistMedias.length
       || !currentPlaylist.every((currentMedia, index) => {
         const newMedia = playlistMedias[index];
-        return newMedia && currentMedia.id === newMedia.id && currentMedia.md5Hash === newMedia.md5Hash;
+        if (!newMedia) return false;
+        if (currentMedia.id !== newMedia.id) return false;
+        if (currentMedia.md5Hash !== newMedia.md5Hash) return false;
+        if (currentMedia.arquivo !== newMedia.arquivo) return false;
+        if (currentMedia.duracao !== newMedia.duracao) return false;
+        if (JSON.stringify(currentMedia.periodo) !== JSON.stringify(newMedia.periodo)) return false;
+        if (JSON.stringify(currentMedia.parametros) !== JSON.stringify(newMedia.parametros)) return false;
+        return true;
       });
     
     if (hasChanged) {

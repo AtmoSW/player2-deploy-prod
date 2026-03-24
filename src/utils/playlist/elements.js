@@ -34,6 +34,13 @@ const createElement = async (tag, src, id, realTime = false) => {
       element.setAttribute('allow', 'compute-pressure; autoplay; fullscreen; encrypted-media');
     }
 
+    if (tag === 'img') {
+      element.onerror = () => {
+        errorLog(`Imagem falhou ao carregar: ${src}`);
+        setSkipMedia(true);
+      };
+    }
+
     // if (tag === 'iframe') {
     //   const srcWithoutQueryString = src.split('?')[0];
     //   const templateWithWebcam = await isTemplateWithWebcam(srcWithoutQueryString);

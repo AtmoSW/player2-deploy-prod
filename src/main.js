@@ -153,6 +153,17 @@ async function createWindow() {
     callback(true);
   });
 
+  // Detecta falha de carregamento em subframes (iframes de templates, YouTube, etc.)
+  // Quando um iframe falha (ERR_CONNECTION_CLOSED, ERR_NAME_NOT_RESOLVED, etc.),
+  // notifica o renderer para pular para a próxima mídia e evitar tela preta
+  newWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    // -3 = ERR_ABORTED: navegação cancelada normalmente (ex: troca de src), ignorar
+    if (!isMainFrame && errorCode !== -3) {
+      errorLog(`Subframe falhou ao carregar: ${validatedURL} - ${errorDescription} (${errorCode})`);
+      newWindow.webContents.send('subframe-load-failed');
+    }
+  });
+
   newWindow.once('ready-to-show', async () => {
     newWindow.webContents.send('verifica-arquivos');
     newWindow.webContents.send('check-hash');
@@ -265,9 +276,13 @@ ipcMain.on('set-playlist-index', (event, index) => {
 
 ipcMain.on('check-new-medias', async () => {
   const result = await checkNewMedias();
-  if (result && result.hasChanged && result.removedIds && result.removedIds.length > 0) {
-    // Notifica o renderer para remover elementos do DOM que foram removidos da playlist
-    mainWindow.webContents.send('remove-media-elements', result.removedIds);
+  if (result && result.hasChanged) {
+    if (result.removedIds && result.removedIds.length > 0) {
+      // Notifica o renderer para remover elementos do DOM que foram removidos da playlist
+      mainWindow.webContents.send('remove-media-elements', result.removedIds);
+    }
+    // Notifica o renderer que a playlist foi atualizada (conteúdo, duração, agendamento ou parâmetros mudaram)
+    mainWindow.webContents.send('updated-playlist');
   }
 });
 
