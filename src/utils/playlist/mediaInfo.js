@@ -34,7 +34,7 @@ exports.mediaInfo = async (item) => {
     tag = 'audio';
     src = `${appDir}/${mediaDir}/${item.filename}.${type}`;
   } else {
-    errorLog(`UNKNOWN FILE TYPE: ${item.type}`);
+    errorLog(`UNKNOWN FILE TYPE: ${item?.type}`);
     throw new Error('UNKNOWN FILE TYPE');
   }
 

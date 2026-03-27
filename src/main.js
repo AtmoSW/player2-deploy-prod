@@ -274,6 +274,13 @@ ipcMain.on('set-playlist-index', (event, index) => {
   setPlaylistIndex(index);
 });
 
+ipcMain.on('get-updated-current-media', (event, mediaId) => {
+  if (!mediaId) return;
+  const playlist = getPlaylist();
+  const media = playlist.find((m) => m.id === mediaId) || null;
+  event.reply('current-media-updated', media);
+});
+
 ipcMain.on('check-new-medias', async () => {
   const result = await checkNewMedias();
   if (result && result.hasChanged) {

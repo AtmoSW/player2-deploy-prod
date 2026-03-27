@@ -1,6 +1,6 @@
 const { mediaInfo } = require('./mediaInfo');
 const { createElement, removeElement } = require('./elements');
-const { getSkipMedia, setSkipMedia } = require('../../globalState');
+const { getSkipMedia, setSkipMedia, getSkipMediaError, setSkipMediaError } = require('../../globalState');
 const { errorLog } = require('../loggers');
 const { verifyDate } = require('../verifyDate');
 const { logPlay } = require('../playLogService');
@@ -47,6 +47,7 @@ function isTodayActive(schedule) {
 }
 
 const playMedia = async (media) => {
+  let wasSkipped = false;
   try {
     const mediaInfoObj = await mediaInfo(media);
     const isDateInRange = verifyDate(media.periodo.horario_inicio, media.periodo.horario_fim);
@@ -54,41 +55,41 @@ const playMedia = async (media) => {
     if (isDateInRange !== false && isTodayActive(media.periodo.dias)) {
       if (media?.periodo?.single_play) {
         const filePath = `${home}/.playerv2/outros/singlePlayMedias.json`;
-  
+
         const dataAtual = new Date();
         const dataFormatada = formatarData(dataAtual);
-  
+
         const targetObject = {
           media_id: media.id,
           data_schedule: dataFormatada + ' ' + media.periodo.horario_inicio.split(' ')[1]
         };
-  
+
         if (!fs.existsSync(filePath)) {
           const initialContent = [targetObject]
-  
+
           fs.writeFileSync(filePath, JSON.stringify(initialContent));
-  
+
           createElement(mediaInfoObj.tag, mediaInfoObj.src, media.id, media?.real_time);
         } else {
           fs.readFile(filePath, 'utf8', (err, data) => {
             if (err) {
               console.error('Erro ao ler o arquivo de mídias single play:', err);
             }
-          
+
             try {
               const jsonArray = JSON.parse(data);
               const exists = objectExistsInArray(jsonArray, targetObject);
-          
+
               if (exists) {
                 console.log('O objeto existe no arquivo JSON.');
                 setSkipMedia(true);
               } else {
                 console.log('O objeto não existe no arquivo JSON. Adicionando...');
-  
+
                 createElement(mediaInfoObj.tag, mediaInfoObj.src, media.id, media?.real_time);
-  
+
                 jsonArray.push(targetObject);
-  
+
                 fs.writeFile(filePath, JSON.stringify(jsonArray, null, 2), 'utf8', (writeErr) => {
                   if (writeErr) {
                     console.error('Erro ao escrever no arquivo:', writeErr);
@@ -112,10 +113,10 @@ const playMedia = async (media) => {
     }
 
     console.log(`rodando a midia ${media.filename} do ID ${media.id} que tem ${media.duracao} segundos`);
-    await new Promise((resolve) => {
+    wasSkipped = await new Promise((resolve) => {
       const timer = setTimeout(() => {
         clearInterval(checkSkip);
-        resolve();
+        resolve('played');
       }, media.duracao * 1000);
 
       const checkSkip = setInterval(() => {
@@ -125,20 +126,29 @@ const playMedia = async (media) => {
           clearInterval(checkSkip);
           console.log('chamando a próxima mídia...');
           setSkipMedia(false);
-          resolve();
+          const isError = getSkipMediaError();
+          setSkipMediaError(false);
+          if (isError) {
+            // Aguarda antes de passar para a próxima para evitar loop acelerado
+            setTimeout(() => resolve('error'), 2000);
+          } else {
+            resolve('intentional');
+          }
         }
       }, 100);
     });
     console.log(`saiu do timeout da midia ${media.id}`);
 
     // Registra o log de play (proof of play)
-    logPlay(media);
+    if (wasSkipped === 'played') logPlay(media);
 
     removeElement(media.id, media?.real_time);
   } catch (e) {
+    wasSkipped = 'error';
     console.error(`Erro ao reproduzir a mídia: ${e}`);
     errorLog(`Erro ao reproduzir mídia: ${e.message}`);
   }
+  return wasSkipped;
 };
 
 const playPrioritaryMedia = async (media) => {

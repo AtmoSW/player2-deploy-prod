@@ -1,15 +1,19 @@
 const { ipcRenderer } = require('electron');
 const {
   getInitialHash, saveHash, getPlaylistIsUpdated, getRunPrioritaryPlaylist, setSkipMedia,
-  setRunPrioritaryPlaylist,
+  setRunPrioritaryPlaylist, setSkipMediaError,
 } = require('./globalState');
 const { verificaArquivos } = require('./utils/verificaArquivos');
 const { createModal } = require('./utils/createModal');
 const { startJobs } = require('./jobs/jobs');
 const { playerCommands } = require('./commands/commands');
 const { playMedia, playPrioritaryMedia } = require('./utils/playlist/playMedia');
+const { mediaInfo } = require('./utils/playlist/mediaInfo');
 const { initializeSocket } = require('./utils/socketManager');
 const { infoLog } = require('./utils/loggers');
+
+// Mídia sendo reproduzida no momento (usada para atualizar template em tempo real)
+let currentPlayingMedia = null;
 
 // Comandos
 playerCommands();
@@ -72,6 +76,26 @@ ipcRenderer.on('updated-playlist', () => {
   if (!getPlaylistIsUpdated()) {
     ipcRenderer.send('update-playlist', true);
   }
+  // Se há um template em reprodução, verifica se seus parâmetros mudaram
+  if (currentPlayingMedia) {
+    ipcRenderer.send('get-updated-current-media', currentPlayingMedia.id);
+  }
+});
+
+// Recebe os dados atualizados da mídia em reprodução e recarrega o iframe se necessário
+ipcRenderer.on('current-media-updated', async (_event, updatedMedia) => {
+  if (!updatedMedia || !currentPlayingMedia) return;
+
+  const paramsChanged = JSON.stringify(updatedMedia.parametros) !== JSON.stringify(currentPlayingMedia.parametros);
+  if (!paramsChanged) return;
+
+  const element = document.querySelector(`#player-${updatedMedia.id}`);
+  if (element && element.tagName === 'IFRAME') {
+    const { src } = await mediaInfo(updatedMedia);
+    infoLog(`Atualizando template em reprodução (ID ${updatedMedia.id}) com novos parâmetros`);
+    element.src = src;
+    currentPlayingMedia = { ...currentPlayingMedia, parametros: updatedMedia.parametros };
+  }
 });
 
 ipcRenderer.on('skip-media', (event, bool) => {
@@ -100,8 +124,11 @@ ipcRenderer.on('play-media', async function play(event, playlistObj) {
       ipcRenderer.send('update-playlist', false);
     }
     const media = playlist[i];
+    if (!media) continue;
 
+    currentPlayingMedia = media;
     await playMedia(media);
+    currentPlayingMedia = null;
 
     // verifica se precisa rodar a midia prioritária nesse momento
     if (getRunPrioritaryPlaylist()) {
@@ -123,6 +150,7 @@ ipcRenderer.on('play-prioritary-media', async (event, media) => {
 
 // Pula para a próxima mídia quando um subframe (iframe/template) falha ao carregar
 ipcRenderer.on('subframe-load-failed', () => {
+  setSkipMediaError(true);
   setSkipMedia(true);
 });
 

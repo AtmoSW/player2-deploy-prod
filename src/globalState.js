@@ -157,6 +157,16 @@ const setSkipMedia = (bool) => {
   skipMedia = bool;
 };
 
+// Indica se o skip foi causado por erro (arquivo não encontrado, template falhou, etc.)
+// Usado para distinguir de skips intencionais (fora do agendamento, single_play, real_time)
+let skipMediaError = false;
+
+const getSkipMediaError = () => skipMediaError;
+
+const setSkipMediaError = (bool) => {
+  skipMediaError = bool;
+};
+
 // Prioritary playlist
 const prioritaryPlaylist = [];
 
@@ -199,6 +209,8 @@ module.exports = {
   setPlaylistIsUpdated,
   getSkipMedia,
   setSkipMedia,
+  getSkipMediaError,
+  setSkipMediaError,
   getPrioritaryPlaylist,
   pushElementPrioritaryPlaylist,
   getRunPrioritaryPlaylist,

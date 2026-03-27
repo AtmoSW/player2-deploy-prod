@@ -1,4 +1,4 @@
-const { setSkipMedia } = require('../../globalState');
+const { setSkipMedia, setSkipMediaError } = require('../../globalState');
 const { errorLog } = require('../loggers');
 const { isTemplateWithWebcam, isWebcamEnabled } = require('../checkWebcam');
 
@@ -37,6 +37,7 @@ const createElement = async (tag, src, id, realTime = false) => {
     if (tag === 'img') {
       element.onerror = () => {
         errorLog(`Imagem falhou ao carregar: ${src}`);
+        setSkipMediaError(true);
         setSkipMedia(true);
       };
     }
@@ -62,6 +63,7 @@ const createElement = async (tag, src, id, realTime = false) => {
     return element;
   } catch (e) {
     errorLog(`Erro ao tentar criar o elemento: ${e.message}`);
+    setSkipMediaError(true);
     setSkipMedia(true);
     throw new Error(e);
   }
