@@ -21,29 +21,26 @@ function objectExistsInArray(array, target) {
 }
 
 function isTodayActive(schedule) {
-  if (schedule) {
+  if (!schedule) return true;
 
-    const today = new Date();
+  // Se todos os dias estão como 0, não há restrição de dia configurada
+  const hasActiveDays = Object.values(schedule).some(v => v === 1);
+  if (!hasActiveDays) return true;
 
-    const dayOfWeek = today.getDay();
+  const today = new Date();
+  const dayOfWeek = today.getDay();
+  const dayMap = {
+    0: 'domingo',
+    1: 'segunda',
+    2: 'terca',
+    3: 'quarta',
+    4: 'quinta',
+    5: 'sexta',
+    6: 'sabado'
+  };
 
-    const dayMap = {
-      0: 'domingo',
-      1: 'segunda',
-      2: 'terca',
-      3: 'quarta',
-      4: 'quinta',
-      5: 'sexta',
-      6: 'sabado'
-    };
-
-    const dayName = dayMap[dayOfWeek];
-    return schedule[dayName] === 1;
-
-  } else {
-    return true
-  }
-
+  const dayName = dayMap[dayOfWeek];
+  return schedule[dayName] === 1;
 }
 
 const playMedia = async (media) => {
@@ -106,7 +103,7 @@ const playMedia = async (media) => {
       } else if (media?.periodo?.real_time) {
         setSkipMedia(true);
       } else {
-        createElement(mediaInfoObj.tag, mediaInfoObj.src, media.id, media?.real_time);
+        await createElement(mediaInfoObj.tag, mediaInfoObj.src, media.id, media?.real_time);
       }
     } else {
       setSkipMedia(true);
@@ -145,6 +142,8 @@ const playMedia = async (media) => {
     removeElement(media.id, media?.real_time);
   } catch (e) {
     wasSkipped = 'error';
+    setSkipMedia(false);
+    setSkipMediaError(false);
     console.error(`Erro ao reproduzir a mídia: ${e}`);
     errorLog(`Erro ao reproduzir mídia: ${e.message}`);
   }
