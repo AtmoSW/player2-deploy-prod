@@ -4,6 +4,7 @@ const { getConfigKey } = require('../../config/getConfigKey');
 const { getDirectory } = require('./getDirectory');
 const { playMedia } = require('./playlist/playMedia');
 const { isSupportedMediaPath, getExtensionFromPath } = require('./mediaExtensions');
+const { getSkipMedia, setSkipMedia, setRealTimeMediaPlaying } = require('../globalState');
 const home = require('os').homedir();
 
 let socketInstance = null;
@@ -95,7 +96,32 @@ const initializeSocket = async (hash) => {
         }
       }
 
+      // Sinaliza que uma mídia real_time vai interromper a playlist
+      setRealTimeMediaPlaying(true);
+
+      // Interrompe a mídia que está tocando no momento
+      setSkipMedia(true);
+
+      // Aguarda o skip ser processado pelo checkSkip interval (max 500ms)
+      await new Promise((resolve) => {
+        if (!getSkipMedia()) return resolve();
+        const check = setInterval(() => {
+          if (!getSkipMedia()) {
+            clearInterval(check);
+            resolve();
+          }
+        }, 50);
+        setTimeout(() => { clearInterval(check); resolve(); }, 500);
+      });
+
       await playMedia(mediaObj);
+
+      // Libera o loop da playlist para continuar
+      setRealTimeMediaPlaying(false);
+
+      // Força rebuild do playlist para incluir o item real_time na rotação normal
+      // (caso o player tenha iniciado antes do horario_inicio do item)
+      ipcRenderer.send('check-new-medias');
     });
 
     socket.on('connect_error', (error) => {

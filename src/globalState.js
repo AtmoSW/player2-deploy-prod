@@ -167,6 +167,16 @@ const setSkipMediaError = (bool) => {
   skipMediaError = bool;
 };
 
+// Indica que uma mídia real_time está sendo reproduzida via socket (scheduledPub)
+// O loop da playlist deve aguardar antes de iniciar o próximo item
+let realTimeMediaPlaying = false;
+
+const getRealTimeMediaPlaying = () => realTimeMediaPlaying;
+
+const setRealTimeMediaPlaying = (bool) => {
+  realTimeMediaPlaying = bool;
+};
+
 // Prioritary playlist
 const prioritaryPlaylist = [];
 
@@ -217,4 +227,6 @@ module.exports = {
   setRunPrioritaryPlaylist,
   getPrioritaryMedia,
   setPrioritaryMedia,
+  getRealTimeMediaPlaying,
+  setRealTimeMediaPlaying,
 };

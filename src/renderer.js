@@ -1,7 +1,7 @@
 const { ipcRenderer } = require('electron');
 const {
   getInitialHash, saveHash, getPlaylistIsUpdated, getRunPrioritaryPlaylist, setSkipMedia,
-  setRunPrioritaryPlaylist, setSkipMediaError,
+  setRunPrioritaryPlaylist, setSkipMediaError, getRealTimeMediaPlaying,
 } = require('./globalState');
 const { verificaArquivos } = require('./utils/verificaArquivos');
 const { createModal } = require('./utils/createModal');
@@ -125,6 +125,11 @@ ipcRenderer.on('play-media', async function play(event, playlistObj) {
     }
     const media = playlist[i];
     if (!media) continue;
+
+    // Aguarda se uma mídia real_time está sendo reproduzida via socket
+    while (getRealTimeMediaPlaying()) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
 
     currentPlayingMedia = media;
     await playMedia(media);
