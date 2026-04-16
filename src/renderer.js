@@ -10,7 +10,7 @@ const { playerCommands } = require('./commands/commands');
 const { playMedia, playPrioritaryMedia } = require('./utils/playlist/playMedia');
 const { mediaInfo } = require('./utils/playlist/mediaInfo');
 const { initializeSocket } = require('./utils/socketManager');
-const { infoLog } = require('./utils/loggers');
+const { infoLog, errorLog } = require('./utils/loggers');
 
 // Mídia sendo reproduzida no momento (usada para atualizar template em tempo real)
 let currentPlayingMedia = null;
@@ -168,5 +168,7 @@ ipcRenderer.on('remove-media-elements', (event, removedIds) => {
   infoLog(`Elementos removidos do DOM: ${removedIds.join(', ')}`);
 });
 
-// * Rotinas
-startJobs();
+// * Rotinas (buffer de health é criado ao carregar jobs/health e reforçado aqui)
+startJobs().catch((err) => {
+  errorLog(`startJobs: ${err && err.message ? err.message : err}`);
+});

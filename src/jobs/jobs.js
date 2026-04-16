@@ -7,7 +7,7 @@ const { recordAudio } = require('./recordMicrophone');
 const { infosys } = require('./infosys');
 const { infoLog } = require('../utils/loggers');
 const { flushLogs } = require('../utils/playLogService');
-const { healthJob, cleanupHealthJobs } = require('./health');
+const { healthJob, cleanupHealthJobs, ensureHealthBufferFileSync } = require('./health');
 
 // Armazena os IDs dos intervalos para cleanup
 const intervalIds = [];
@@ -111,6 +111,7 @@ const cleanupJobs = () => {
 };
 
 const startJobs = async () => {
+  ensureHealthBufferFileSync();
   await screenshot();
   await checkNewMedias();
   // await recordWebcamJob();
