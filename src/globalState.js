@@ -113,8 +113,10 @@ const saveHash = async (newHash) => {
 
   const errorMsg = document.querySelector('#errorMsg');
   if (errorMsg) {
-    if (hashRequest === 401 || hashRequest === 403) {
+    if (hashRequest === 401) {
       errorMsg.innerHTML = 'Hash inválido!';
+    } else if (hashRequest === 403) {
+      errorMsg.innerHTML = 'Máquina bloqueada. Desbloqueie no painel ou contate o suporte.';
     } else if (hashRequest === 500) {
       errorMsg.innerHTML = 'Ocorreu um erro inesperado, tente novamente mais tarde!';
     }

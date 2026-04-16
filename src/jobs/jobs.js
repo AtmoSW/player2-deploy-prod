@@ -7,6 +7,7 @@ const { recordAudio } = require('./recordMicrophone');
 const { infosys } = require('./infosys');
 const { infoLog } = require('../utils/loggers');
 const { flushLogs } = require('../utils/playLogService');
+const { healthJob, cleanupHealthJobs } = require('./health');
 
 // Armazena os IDs dos intervalos para cleanup
 const intervalIds = [];
@@ -104,7 +105,8 @@ const cleanupJobs = () => {
     task.stop();
   });
   cronTasks.length = 0;
-  
+
+  cleanupHealthJobs();
   infoLog('Jobs e intervalos limpos com sucesso');
 };
 
@@ -117,6 +119,7 @@ const startJobs = async () => {
   // await infosysJob();
   // await recordAudioJob();
   await flushPlayLogsJob();
+  await healthJob();
 };
 
 const flushPlayLogsJob = async () => {
