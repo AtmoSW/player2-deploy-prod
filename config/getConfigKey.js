@@ -6,7 +6,7 @@ let configLastModified = null;
 const configPath = `${__dirname}/config.json`;
 
 const DEFAULT_HEALTH = {
-  healthCollectTime: 60000,
+  healthCollectTime: 600000,
   healthFlushTime: 600000,
 };
 

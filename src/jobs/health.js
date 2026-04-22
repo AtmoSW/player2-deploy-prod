@@ -2,11 +2,86 @@ const fs = require('fs').promises;
 const fsSync = require('fs');
 const path = require('path');
 const os = require('os');
+const { execFile } = require('child_process');
+const { promisify } = require('util');
 const axios = require('../http/axiosConfig');
 const si = require('systeminformation');
 const { getConfigKey } = require('../../config/getConfigKey');
 const { getHash } = require('../globalState');
 const { infoLog, errorLog } = require('../utils/loggers');
+
+const execFileAsync = promisify(execFile);
+
+/**
+ * % de "atividade" do disco (similar ao Gerenciador de Tarefas no Windows).
+ * Não tem relação com % de espaço usado (armazenamento).
+ */
+const readDiskActivePercentFallback = async () => {
+  try {
+    if (process.platform !== 'win32') return null;
+    const runPs = async (ps) => {
+      const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], {
+        windowsHide: true,
+        timeout: 15000,
+        encoding: 'utf8',
+      });
+      return String(stdout).trim();
+    };
+
+    // 1) WMI/CIM por instância do Disco 0 com média (mais parecido com o Task Manager)
+    // Observação: em algumas máquinas o Get-Counter falha por contadores ausentes/desabilitados,
+    // então evitamos depender dele aqui.
+    try {
+      const out = await runPs([
+        `$vals = @();`,
+        `for ($i=0; $i -lt 5; $i++) {`,
+        `  $row = (Get-CimInstance -ClassName Win32_PerfFormattedData_PerfDisk_PhysicalDisk |`,
+        `    Where-Object { $_.Name -like '0*' } | Sort-Object Name | Select-Object -First 1);`,
+        `  if ($null -ne $row -and $row.PercentDiskTime -ne $null) { $vals += [double]$row.PercentDiskTime }`,
+        `  Start-Sleep -Seconds 1`,
+        `};`,
+        `if (-not $vals -or $vals.Count -lt 1) { '' } else { [math]::Round(($vals | Measure-Object -Average).Average, 2) }`,
+      ].join(' '));
+      const n = parseFloat(String(out).trim().replace(',', '.'));
+      if (!Number.isNaN(n) && n >= 0) return Math.min(100, n);
+    } catch {
+      /* continua */
+    }
+
+    // 2) Último fallback: WMIC (ambientes legados)
+    try {
+      const wmicOut = await runPs([
+        `wmic path Win32_PerfFormattedData_PerfDisk_PhysicalDisk where "Name like '0%'" get Name,PercentDiskTime /format:list`,
+      ].join(' '));
+      let percent = null;
+      let currentIsDisk0 = false;
+      for (const line of String(wmicOut).split(/\\r?\\n/)) {
+        const l = line.trim();
+        if (!l) continue;
+        const mName = l.match(/^Name=(.+)$/i);
+        if (mName) {
+          currentIsDisk0 = String(mName[1]).trim().startsWith('0');
+          continue;
+        }
+        const mVal = l.match(/^PercentDiskTime=(.+)$/i);
+        if (mVal && currentIsDisk0) {
+          const n = parseFloat(String(mVal[1]).trim().replace(',', '.'));
+          if (!Number.isNaN(n) && n >= 0) {
+            percent = Math.min(100, n);
+            break;
+          }
+        }
+      }
+      if (percent != null) return percent;
+    } catch {
+      /* continua */
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+};
 
 /** Mesma pasta de ~/.playerv2/config/config.json (hash) e resolucao.json */
 const BUFFER_DIR = path.join(os.homedir(), '.playerv2', 'config');
@@ -78,30 +153,28 @@ const initHealthBufferFile = async () => {
 };
 
 /**
- * Coleta CPU (%), RAM (%), disco (% do volume com maior uso).
+ * Coleta CPU (%), RAM (%) e disco_ativo (% de atividade do disco).
  */
 const collectSample = async () => {
-  const [cpuData, memData, fsSizes] = await Promise.all([
+  const [cpuData, memData] = await Promise.all([
     si.currentLoad(),
     si.mem(),
-    si.fsSize(),
   ]);
 
   const cpu = Math.round((cpuData.currentLoad ?? 0) * 100) / 100;
   const ramTotal = memData.total || 1;
   const ram = Math.round((memData.used / ramTotal) * 10000) / 100;
 
-  let disco = 0;
-  if (fsSizes && fsSizes.length) {
-    const main = fsSizes.reduce((a, b) => ((a.use ?? 0) >= (b.use ?? 0) ? a : b));
-    disco = Math.round((main.use ?? 0) * 100) / 100;
+  let disco_ativo = null;
+  const active = await readDiskActivePercentFallback();
+  if (active != null && !Number.isNaN(active)) {
+    disco_ativo = Math.round(Math.min(100, Math.max(0, active)) * 100) / 100;
   }
 
   return {
     cpu,
     ram,
-    disco,
-    temperatura: null,
+    disco_ativo,
     versao_player: getVersaoPlayer(),
     created_at: new Date().toISOString(),
   };
@@ -183,6 +256,29 @@ const cleanupHealthJobs = () => {
   }
 };
 
+/**
+ * Coleta métricas atuais e envia o lote na hora (comando "saude" no teclado).
+ * Não altera os intervalos do healthJob.
+ */
+const sendHealthNow = async () => {
+  if (!getHash()) {
+    errorLog('Health imediato: nenhum hash configurado');
+    return;
+  }
+  try {
+    infoLog('Health: envio imediato (comando saude)');
+    await collectHealth();
+    await flushHealth();
+  } catch (e) {
+    errorLog(`Health imediato: ${e.message}`);
+  }
+};
+
 ensureHealthBufferFileSync();
 
-module.exports = { healthJob, cleanupHealthJobs, ensureHealthBufferFileSync };
+module.exports = {
+  healthJob,
+  cleanupHealthJobs,
+  ensureHealthBufferFileSync,
+  sendHealthNow,
+};
