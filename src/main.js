@@ -69,6 +69,7 @@ async function checkSelectiveUpdate() {
 
     if (response.data?.update === true) {
       infoLog(`checkSelectiveUpdate: atualização disponível — ${response.data.version} via ${response.data.url_base}`);
+      autoUpdater.allowDowngrade = true;
       autoUpdater.setFeedURL({
         provider: 'generic',
         url: response.data.url_base,
@@ -438,6 +439,10 @@ autoUpdater.on('download-progress', (progressObj) => {
 autoUpdater.on('update-downloaded', (info) => {
   infoLog(`autoUpdater: download concluído — ${JSON.stringify(info)}`);
   mainWindow.webContents.send('update_downloaded');
+  infoLog('autoUpdater: reiniciando para aplicar atualização em 5s...');
+  setTimeout(() => {
+    autoUpdater.quitAndInstall(true, true);
+  }, 5000);
 });
 
 autoUpdater.on('error', (err) => {
