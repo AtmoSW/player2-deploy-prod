@@ -50,6 +50,11 @@ const saude = () => {
   sendHealthNow();
 };
 
+const forceUpdate = () => {
+  infoLog('executando comando update');
+  ipcRenderer.send('force-update');
+};
+
 const playerCommands = () => {
   Mousetrap.bind('d o w n', down);
   Mousetrap.bind('n e x t', next);
@@ -58,6 +63,7 @@ const playerCommands = () => {
   Mousetrap.bind('m o f f', monitorOff);
   Mousetrap.bind('l o g o u t', logout);
   Mousetrap.bind('s a u d e', saude);
+  Mousetrap.bind('u p d a t e', forceUpdate);
 };
 
 module.exports = {

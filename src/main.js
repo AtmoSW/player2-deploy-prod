@@ -26,6 +26,65 @@ const { deletePlayerData } = require('./utils/logout');
 
 let mainWindow;
 
+function githubFallback() {
+  const githubToken = process.env.GITHUB_TOKEN || process.env.UPDATER_TOKEN;
+  if (githubToken) {
+    autoUpdater.setFeedURL({
+      provider: 'github',
+      repo: 'player2-deploy-prod',
+      owner: 'AtmoSW',
+      private: true,
+      token: githubToken,
+    });
+  }
+  autoUpdater.checkForUpdatesAndNotify();
+}
+
+async function checkSelectiveUpdate() {
+  if (isDev) {
+    infoLog('checkSelectiveUpdate: modo dev, usando githubFallback');
+    githubFallback();
+    return;
+  }
+  try {
+    const hash = getHash();
+    if (!hash || hash === 'PLAYER_INVALID_HASH') {
+      infoLog(`checkSelectiveUpdate: hash inválido (${hash}), usando githubFallback`);
+      githubFallback();
+      return;
+    }
+
+    const listaCacheEndpoint = await getConfigKey('listaCacheEndpoint');
+    const baseMatch = listaCacheEndpoint && listaCacheEndpoint.match(/^(https?:\/\/[^/]+\/api\/publicador)\//i);
+    if (!baseMatch) {
+      infoLog(`checkSelectiveUpdate: endpoint inválido (${listaCacheEndpoint}), usando githubFallback`);
+      githubFallback();
+      return;
+    }
+
+    const updateCheckUrl = `${baseMatch[1]}/maquina/update-check/${hash}?current_version=${app.getVersion()}`;
+    infoLog(`checkSelectiveUpdate: consultando ${updateCheckUrl}`);
+    const response = await axios.get(updateCheckUrl, { timeout: 10000 });
+    infoLog(`checkSelectiveUpdate: resposta = ${JSON.stringify(response.data)}`);
+
+    if (response.data?.update === true) {
+      infoLog(`checkSelectiveUpdate: atualização disponível — ${response.data.version} via ${response.data.url_base}`);
+      autoUpdater.setFeedURL({
+        provider: 'generic',
+        url: response.data.url_base,
+        channel: 'latest',
+      });
+      autoUpdater.checkForUpdates();
+    } else {
+      infoLog('checkSelectiveUpdate: sem atualização disponível, usando githubFallback');
+      githubFallback();
+    }
+  } catch (err) {
+    errorLog(`Verificação de atualização seletiva falhou: ${err.message}`);
+    githubFallback();
+  }
+}
+
 // Permite autoplay com áudio sem interação do usuário (necessário para lives e vídeos com som)
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
@@ -125,25 +184,12 @@ async function createWindow() {
     }
   }
 
-  if (isDev === false) {
-    const githubToken = process.env.GITHUB_TOKEN || process.env.UPDATER_TOKEN;
-    if (githubToken) {
-      autoUpdater.setFeedURL({
-        provider: 'github',
-        repo: 'player2-deploy-prod',
-        owner: 'AtmoSW',
-        private: true,
-        token: githubToken,
-      });
-    }
-  }
-
   autoUpdater.autoInstallOnAppQuit = true;
 
-  autoUpdater.checkForUpdatesAndNotify();
+  checkSelectiveUpdate();
 
   setInterval(() => {
-    autoUpdater.checkForUpdatesAndNotify();
+    checkSelectiveUpdate();
   }, 900000);
 
   // Configurações adicionais do webContents para SSL
@@ -247,6 +293,13 @@ ipcMain.on('download-medias', async () => {
 
 ipcMain.on('set-hash', (event, hash) => {
   setHash(hash);
+  checkSelectiveUpdate();
+});
+
+ipcMain.on('force-update', () => {
+  const currentHash = getHash();
+  infoLog(`Forçando verificação de atualização — hash: ${currentHash || '(vazio)'}`);
+  checkSelectiveUpdate();
 });
 
 ipcMain.on('get-playlist', (event) => {
@@ -354,42 +407,42 @@ app.on('activate', () => {
 });
 
 autoUpdater.on('checking-for-update', () => {
+  infoLog('autoUpdater: verificando atualização...');
   mainWindow.webContents.send('checking_for_update');
-  console.log('Procurando atualizaçao...');
 });
 
-autoUpdater.on('update-available', () => {
+autoUpdater.on('update-available', (info) => {
+  infoLog(`autoUpdater: atualização disponível — ${JSON.stringify(info)}`);
   mainWindow.webContents.send('update_available');
-  console.log('Atualizaçao encontrada');
 });
 
-autoUpdater.on('update-not-available', async () => {
+autoUpdater.on('update-not-available', async (info) => {
+  infoLog(`autoUpdater: sem atualização disponível — ${JSON.stringify(info)}`);
   mainWindow.webContents.send('update_not_available');
-  console.log('A aplicaçao ja está atualizada!');
 
   const pathExists = await fileExists('C:\\atmo_player');
   if (process.platform === 'win32' && pathExists) {
-    rimraf('C:\\atmo_player', () => console.log('Player antigo removido com sucesso!'));
+    rimraf('C:\\atmo_player', () => infoLog('Player antigo removido com sucesso!'));
     shell.openPath('..\\scripts\\remove-files-desktop.bat');
     shell.openPath('..\\scripts\\remove-trusted.reg');
   }
 });
 
 autoUpdater.on('download-progress', (progressObj) => {
+  infoLog(`autoUpdater: baixando ${progressObj.percent.toFixed(1)}%`);
   mainWindow.webContents.send('download_progress', {
     percent: progressObj.percent,
   });
-  console.log(`Está baixando: ${progressObj.percent}%`);
 });
 
-autoUpdater.on('update-downloaded', () => {
+autoUpdater.on('update-downloaded', (info) => {
+  infoLog(`autoUpdater: download concluído — ${JSON.stringify(info)}`);
   mainWindow.webContents.send('update_downloaded');
-  console.log('Baixou a atualizaçao');
 });
 
-autoUpdater.on('error', (message) => {
-  mainWindow.webContents.send('error_update', { error: message });
-  console.log('Houve um erro ao atualizar a aplicação');
+autoUpdater.on('error', (err) => {
+  errorLog(`autoUpdater: erro — ${err.message}`);
+  mainWindow.webContents.send('error_update', { error: err });
 });
 
 ipcMain.on('close-app', (event) => {
