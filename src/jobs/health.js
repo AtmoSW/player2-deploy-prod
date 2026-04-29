@@ -99,6 +99,86 @@ const getVersaoPlayer = () => {
   return versaoPlayerCache;
 };
 
+let sistemaOperacionalCache;
+
+/** Tenta extrair a build NT do Windows a partir das fontes disponíveis. */
+const detectWindowsBuild = (info) => {
+  const candidates = [
+    String(info?.build || '').trim(),
+    String(info?.release || '').trim(),
+    String(os.release() || '').trim(),
+  ];
+  for (const c of candidates) {
+    const m = String(c).match(/(\d{4,6})$/);
+    if (m) {
+      const n = parseInt(m[1], 10);
+      if (!Number.isNaN(n)) return n;
+    }
+  }
+  return NaN;
+};
+
+/**
+ * Devolve um nome amigável do SO:
+ *   - "Windows 10" / "Windows 11"
+ *   - "Ubuntu 22.04" / "Debian 12"
+ *   - "macOS 14.4.1"
+ * Cacheado: SO não muda durante a execução do player.
+ */
+const getSistemaOperacional = async () => {
+  if (sistemaOperacionalCache !== undefined) return sistemaOperacionalCache;
+
+  let label = null;
+
+  try {
+    const info = await si.osInfo();
+    const platform = String(info?.platform || process.platform || '').toLowerCase();
+    const distroRaw = String(info?.distro || '').replace(/^Microsoft\s+/i, '').trim();
+    const releaseRaw = String(info?.release || '').trim();
+
+    const isWindows = platform === 'win32' || platform === 'windows' || /windows/i.test(distroRaw) || process.platform === 'win32';
+    const isMac = platform === 'darwin' || /darwin|mac\s*os/i.test(distroRaw) || process.platform === 'darwin';
+    const isLinux = platform === 'linux' || process.platform === 'linux';
+
+    if (isWindows) {
+      const build = detectWindowsBuild(info);
+      if (Number.isNaN(build)) {
+        label = 'Windows';
+      } else if (build >= 22000) {
+        label = 'Windows 11';
+      } else {
+        label = 'Windows 10';
+      }
+    } else if (isMac) {
+      label = releaseRaw ? `macOS ${releaseRaw}` : 'macOS';
+    } else if (isLinux) {
+      const distro = distroRaw || 'Linux';
+      label = releaseRaw ? `${distro} ${releaseRaw}` : distro;
+    } else {
+      label = distroRaw || os.type() || process.platform;
+      if (releaseRaw && !label.includes(releaseRaw)) label += ` ${releaseRaw}`;
+    }
+  } catch {
+    if (process.platform === 'win32') {
+      const m = String(os.release()).match(/(\d{4,6})$/);
+      const build = m ? parseInt(m[1], 10) : NaN;
+      label = Number.isNaN(build) ? 'Windows' : (build >= 22000 ? 'Windows 11' : 'Windows 10');
+    } else if (process.platform === 'darwin') {
+      label = `macOS ${os.release()}`.trim();
+    } else {
+      label = `${os.type()} ${os.release()}`.trim();
+    }
+  }
+
+  if (label) {
+    label = label.replace(/\s+/g, ' ').trim();
+    if (label.length > 128) label = label.slice(0, 128);
+  }
+
+  sistemaOperacionalCache = label || null;
+  return sistemaOperacionalCache;
+};
+
 const ensureBufferDir = async () => {
   await fs.mkdir(BUFFER_DIR, { recursive: true });
 };
@@ -156,9 +236,10 @@ const initHealthBufferFile = async () => {
  * Coleta CPU (%), RAM (%) e disco_ativo (% de atividade do disco).
  */
 const collectSample = async () => {
-  const [cpuData, memData] = await Promise.all([
+  const [cpuData, memData, sistemaOperacional] = await Promise.all([
     si.currentLoad(),
     si.mem(),
+    getSistemaOperacional(),
   ]);
 
   const cpu = Math.round((cpuData.currentLoad ?? 0) * 100) / 100;
@@ -176,6 +257,7 @@ const collectSample = async () => {
     ram,
     disco_ativo,
     versao_player: getVersaoPlayer(),
+    sistema_operacional: sistemaOperacional,
     created_at: new Date().toISOString(),
   };
 };
