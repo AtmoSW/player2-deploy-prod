@@ -13,12 +13,10 @@ const { infoLog, errorLog } = require('../utils/loggers');
 const execFileAsync = promisify(execFile);
 
 /**
- * % de "atividade" do disco (similar ao Gerenciador de Tarefas no Windows).
- * Não tem relação com % de espaço usado (armazenamento).
+ * Windows: lê % de atividade do disco via WMI/CIM (similar ao Task Manager).
  */
-const readDiskActivePercentFallback = async () => {
+const readWindowsDiskActivePercent = async () => {
   try {
-    if (process.platform !== 'win32') return null;
     const runPs = async (ps) => {
       const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], {
         windowsHide: true,
@@ -28,9 +26,6 @@ const readDiskActivePercentFallback = async () => {
       return String(stdout).trim();
     };
 
-    // 1) WMI/CIM por instância do Disco 0 com média (mais parecido com o Task Manager)
-    // Observação: em algumas máquinas o Get-Counter falha por contadores ausentes/desabilitados,
-    // então evitamos depender dele aqui.
     try {
       const out = await runPs([
         `$vals = @();`,
@@ -48,14 +43,13 @@ const readDiskActivePercentFallback = async () => {
       /* continua */
     }
 
-    // 2) Último fallback: WMIC (ambientes legados)
     try {
       const wmicOut = await runPs([
         `wmic path Win32_PerfFormattedData_PerfDisk_PhysicalDisk where "Name like '0%'" get Name,PercentDiskTime /format:list`,
       ].join(' '));
       let percent = null;
       let currentIsDisk0 = false;
-      for (const line of String(wmicOut).split(/\\r?\\n/)) {
+      for (const line of String(wmicOut).split(/\r?\n/)) {
         const l = line.trim();
         if (!l) continue;
         const mName = l.match(/^Name=(.+)$/i);
@@ -77,6 +71,116 @@ const readDiskActivePercentFallback = async () => {
       /* continua */
     }
 
+    return null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Linux: lê /proc/diskstats em 2 momentos com intervalo de ~1s e calcula
+ *   delta(io_time_ms) / interval_ms * 100  → equivalente ao %util do iostat.
+ * Pega o disco principal (sd*, nvme*, mmcblk*, vd*, xvd*) com maior atividade.
+ */
+const readLinuxDiskActivePercent = async () => {
+  const parseDiskstats = (raw) => {
+    const disks = [];
+    for (const line of String(raw).split('\n')) {
+      const parts = line.trim().split(/\s+/);
+      if (parts.length < 14) continue;
+      const name = parts[2];
+      if (/^(loop|dm-|ram|sr|fd|md|zram)/.test(name)) continue;
+      // Ignora partições; mantém só o disco-pai (sda, nvme0n1, mmcblk0, vda, xvda)
+      if (/^sd[a-z]+\d+$/.test(name)) continue;
+      if (/^nvme\d+n\d+p\d+$/.test(name)) continue;
+      if (/^mmcblk\d+p\d+$/.test(name)) continue;
+      if (/^vd[a-z]+\d+$/.test(name)) continue;
+      if (/^xvd[a-z]+\d+$/.test(name)) continue;
+      // Campo 13 (índice 12) = "time spent doing I/Os" em ms (estatística kernel)
+      const ioTime = parseInt(parts[12], 10);
+      if (Number.isNaN(ioTime)) continue;
+      disks.push({ name, ioTime });
+    }
+    return disks;
+  };
+
+  try {
+    const t1 = Date.now();
+    const raw1 = await fs.readFile('/proc/diskstats', 'utf8');
+    const s1 = parseDiskstats(raw1);
+    if (s1.length === 0) return null;
+
+    await new Promise((r) => setTimeout(r, 1000));
+
+    const t2 = Date.now();
+    const raw2 = await fs.readFile('/proc/diskstats', 'utf8');
+    const s2 = parseDiskstats(raw2);
+    if (s2.length === 0) return null;
+
+    const intervalMs = t2 - t1;
+    if (intervalMs <= 0) return null;
+
+    const before = Object.fromEntries(s1.map((d) => [d.name, d.ioTime]));
+    let maxPercent = 0;
+    for (const d of s2) {
+      if (!(d.name in before)) continue;
+      const delta = d.ioTime - before[d.name];
+      if (delta < 0) continue;
+      const pct = (delta / intervalMs) * 100;
+      if (pct > maxPercent) maxPercent = pct;
+    }
+    return Math.min(100, Math.max(0, Math.round(maxPercent * 100) / 100));
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * macOS: usa `iostat -d -c 2 -w 1` para obter throughput e IOPS no último 1s.
+ * Não há %util nativo; estimamos em %:
+ *   max(throughput_pct, iops_pct), capeando em 100.
+ * Limites usados (saturação típica de SSD/NVMe consumer):
+ *   500 MB/s e 5000 IOPS = 100%
+ */
+const readMacOSDiskActivePercent = async () => {
+  try {
+    const { stdout } = await execFileAsync('iostat', ['-d', '-c', '2', '-w', '1'], {
+      timeout: 5000,
+      encoding: 'utf8',
+    });
+    const lines = String(stdout).split('\n').map((l) => l.trim()).filter(Boolean);
+    // Saída típica:
+    //                  disk0
+    //         KB/t   tps   MB/s
+    //        16.00     0     0.00     ← cumulativa (descartar)
+    //        12.34   123     1.50     ← último intervalo de 1s
+    const numericLines = lines.filter((l) => /^\d/.test(l));
+    if (numericLines.length < 2) return null;
+    const last = numericLines[numericLines.length - 1].split(/\s+/);
+    const tps = parseFloat(last[1]);
+    const mbps = parseFloat(last[2]);
+    if (Number.isNaN(tps) && Number.isNaN(mbps)) return null;
+
+    const MAX_TPS = 5000;
+    const MAX_MBPS = 500;
+    const tpsPct = Number.isNaN(tps) ? 0 : (tps / MAX_TPS) * 100;
+    const mbpsPct = Number.isNaN(mbps) ? 0 : (mbps / MAX_MBPS) * 100;
+    const pct = Math.max(tpsPct, mbpsPct);
+    return Math.min(100, Math.max(0, Math.round(pct * 100) / 100));
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * % de "atividade" do disco (similar ao Gerenciador de Tarefas no Windows).
+ * Não tem relação com % de espaço usado (armazenamento).
+ */
+const readDiskActivePercentFallback = async () => {
+  try {
+    if (process.platform === 'win32') return await readWindowsDiskActivePercent();
+    if (process.platform === 'linux') return await readLinuxDiskActivePercent();
+    if (process.platform === 'darwin') return await readMacOSDiskActivePercent();
     return null;
   } catch {
     return null;
