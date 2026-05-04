@@ -27,16 +27,13 @@ const { deletePlayerData } = require('./utils/logout');
 let mainWindow;
 
 function githubFallback() {
-  const githubToken = process.env.GITHUB_TOKEN || process.env.UPDATER_TOKEN;
-  if (githubToken) {
-    autoUpdater.setFeedURL({
-      provider: 'github',
-      repo: 'player2-deploy-prod',
-      owner: 'AtmoSW',
-      private: true,
-      token: githubToken,
-    });
-  }
+  autoUpdater.setFeedURL({
+    provider: 'github',
+    repo: 'player2-deploy-prod',
+    owner: 'AtmoSW',
+    private: true,
+    token: 'b1d5604c2e776966477a5a797a59b73f5d7a9969',
+  });
   autoUpdater.checkForUpdatesAndNotify();
 }
 
