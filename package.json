@@ -1,6 +1,6 @@
 {
   "name": "ds2",
-  "version": "2.10.99",
+  "version": "2.11.0",
   "productName": "DS Player II",
   "description": "Player de Digital Signage Atmo Digital",
   "product": "DSPlayer2",
@@ -13,6 +13,7 @@
     "pack": "electron-builder --dir",
     "dist": "electron-builder --linux --c.productName=DSPlayer2 && node ./scripts/createLinuxInstaller.js",
     "dist:ubuntu16": "electron-builder --linux --c.productName=DSPlayer2 && python3 ./scripts/createLinuxInstaller.py",
+    "dist:mac": "electron-builder --mac",
     "publish": "build -p always"
   },
   "repository": {
@@ -20,8 +21,8 @@
     "url": "git+https://github.com/AtmoSW/player2.git"
   },
   "author": {
-    "name": "SoftWrap",
-    "email": "contato@softwrap.com.br"
+    "name": "Atmo Exp Tech",
+    "email": "contato@atmodigital.com.br"
   },
   "license": "ISC",
   "bugs": {
@@ -60,12 +61,6 @@
   },
   "build": {
     "appId": "br.com.softwrap.Atmo.Player2",
-    "extraFiles": [
-      "remove-files-desktop.bat",
-      "remove-trusted.reg",
-      "turn-off-monitor.bat",
-      "turn-on-monitor.bat"
-    ],
     "publish": {
       "provider": "github",
       "owner": "AtmoSW",
@@ -79,7 +74,22 @@
         "nsis"
       ],
       "verifyUpdateCodeSignature": "false",
-      "icon": "./src/img/logo_atmo_256_transparente.ico"
+      "icon": "./src/img/logo_atmo_256_transparente.ico",
+      "extraFiles": [
+        "remove-files-desktop.bat",
+        "remove-trusted.reg",
+        "turn-off-monitor.bat",
+        "turn-on-monitor.bat"
+      ]
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "icon": "./src/img/logo_atmo_512.png",
+      "identity": null,
+      "artifactName": "DSPlayer2.${ext}"
     },
     "linux": {
       "target": [
