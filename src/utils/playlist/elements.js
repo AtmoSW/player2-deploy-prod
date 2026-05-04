@@ -1,4 +1,4 @@
-const { setSkipMedia } = require('../../globalState');
+const { setSkipMedia, setSkipMediaError } = require('../../globalState');
 const { errorLog } = require('../loggers');
 const { isTemplateWithWebcam, isWebcamEnabled } = require('../checkWebcam');
 
@@ -30,6 +30,18 @@ const createElement = async (tag, src, id, realTime = false) => {
 
     element.src = src;
 
+    if (tag === 'iframe') {
+      element.setAttribute('allow', 'compute-pressure; autoplay; fullscreen; encrypted-media');
+    }
+
+    if (tag === 'img') {
+      element.onerror = () => {
+        errorLog(`Imagem falhou ao carregar: ${src}`);
+        setSkipMediaError(true);
+        setSkipMedia(true);
+      };
+    }
+
     // if (tag === 'iframe') {
     //   const srcWithoutQueryString = src.split('?')[0];
     //   const templateWithWebcam = await isTemplateWithWebcam(srcWithoutQueryString);
@@ -51,6 +63,7 @@ const createElement = async (tag, src, id, realTime = false) => {
     return element;
   } catch (e) {
     errorLog(`Erro ao tentar criar o elemento: ${e.message}`);
+    setSkipMediaError(true);
     setSkipMedia(true);
     throw new Error(e);
   }

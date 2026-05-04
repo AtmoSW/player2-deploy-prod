@@ -15,5 +15,10 @@
   "infosysEndpoint": "https://api.publicador.atmodigital.tech/api/publicador/playlist/operacao/upload/json",
   "infosysTime": 1000000,
   "relaunchAppJobCronString": "0 0 * * *",
-  "realTimePlaylistEndpoint": "https://api.pwa.atmodigital.com"
+  "realTimePlaylistEndpoint": "https://api.pwa.atmodigital.com",
+  "playLogEndpoint": "https://api.publicador.atmodigital.tech/api/publicador/playlist/operacao/playlog",
+  "playLogFlushTime": 300000,
+  "healthEndpoint": "https://api.publicador.atmodigital.tech/api/publicador/maquina/health",
+  "healthCollectTime": 60000,
+  "healthFlushTime": 600000
 }

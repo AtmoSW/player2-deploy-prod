@@ -20,4 +20,27 @@ const formatDate = (dateStr) => {
   return formattedDate;
 };
 
-module.exports = { verifyDate };
+const isTodayActive = (schedule) => {
+  if (!schedule) return true;
+
+  // Se todos os dias estão como 0, não há restrição de dia configurada
+  const hasActiveDays = Object.values(schedule).some(v => v === 1);
+  if (!hasActiveDays) return true;
+
+  const today = new Date();
+  const dayOfWeek = today.getDay();
+  const dayMap = {
+    0: 'domingo',
+    1: 'segunda',
+    2: 'terca',
+    3: 'quarta',
+    4: 'quinta',
+    5: 'sexta',
+    6: 'sabado',
+  };
+
+  const dayName = dayMap[dayOfWeek];
+  return schedule[dayName] === 1;
+};
+
+module.exports = { verifyDate, isTodayActive };

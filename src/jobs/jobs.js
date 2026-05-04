@@ -6,6 +6,8 @@ const { recordWebcam } = require('./recordWebcam');
 const { recordAudio } = require('./recordMicrophone');
 const { infosys } = require('./infosys');
 const { infoLog } = require('../utils/loggers');
+const { flushLogs } = require('../utils/playLogService');
+const { healthJob, cleanupHealthJobs, ensureHealthBufferFileSync } = require('./health');
 
 // Armazena os IDs dos intervalos para cleanup
 const intervalIds = [];
@@ -103,11 +105,13 @@ const cleanupJobs = () => {
     task.stop();
   });
   cronTasks.length = 0;
-  
+
+  cleanupHealthJobs();
   infoLog('Jobs e intervalos limpos com sucesso');
 };
 
 const startJobs = async () => {
+  ensureHealthBufferFileSync();
   await screenshot();
   await checkNewMedias();
   // await recordWebcamJob();
@@ -115,6 +119,18 @@ const startJobs = async () => {
   // await recordVideoJob();
   // await infosysJob();
   // await recordAudioJob();
+  await flushPlayLogsJob();
+  await healthJob();
+};
+
+const flushPlayLogsJob = async () => {
+  const time = await getConfigKey('playLogFlushTime') ?? 300000; // 5 minutos padrão
+  const intervalId = setInterval(async () => {
+    await flushLogs();
+  }, time);
+  
+  intervalIds.push(intervalId);
+  return intervalId;
 };
 
 module.exports = { startJobs, cleanupJobs };

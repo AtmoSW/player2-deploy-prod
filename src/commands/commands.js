@@ -3,6 +3,7 @@ const { ipcRenderer, shell } = require('electron');
 const { executeCommand } = require('../utils/executeCommand');
 const { setSkipMedia } = require('../globalState');
 const { infoLog } = require('../utils/loggers');
+const { sendHealthNow } = require('../jobs/health');
 
 const down = () => {
   infoLog('executando o comando down');
@@ -44,6 +45,16 @@ const logout = () => {
   ipcRenderer.send('logout');
 };
 
+const saude = () => {
+  infoLog('executando comando saude');
+  sendHealthNow();
+};
+
+const forceUpdate = () => {
+  infoLog('executando comando update');
+  ipcRenderer.send('force-update');
+};
+
 const playerCommands = () => {
   Mousetrap.bind('d o w n', down);
   Mousetrap.bind('n e x t', next);
@@ -51,6 +62,8 @@ const playerCommands = () => {
   Mousetrap.bind('m o n', monitorOn);
   Mousetrap.bind('m o f f', monitorOff);
   Mousetrap.bind('l o g o u t', logout);
+  Mousetrap.bind('s a u d e', saude);
+  Mousetrap.bind('u p d a t e', forceUpdate);
 };
 
 module.exports = {

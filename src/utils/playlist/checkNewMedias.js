@@ -8,6 +8,7 @@ const { getHash } = require('../../globalState');
 const { saveReferenceFile } = require('../../http/downloadReferenceFile');
 const { infoLog, errorLog } = require('../loggers');
 const { insertPlaylistInJson } = require('./playlistDataConverter');
+const { isSupportedMediaPath } = require('../mediaExtensions');
 
 const checkNewMedias = async () => {
   try {
@@ -53,7 +54,7 @@ const checkNewMedias = async () => {
         if (media.parametros) {
           for (const parametro of Object.keys(media.parametros)) {
             const parametroValue = media.parametros[parametro];
-            if (parametroValue && typeof parametroValue === 'string' && parametroValue.match(/jpg|jpeg|png|gif|webm|mp4|mp3/g)) {
+            if (parametroValue && typeof parametroValue === 'string' && isSupportedMediaPath(parametroValue)) {
               const parametroParts = parametroValue.split('/');
               if (parametroParts.length >= 4) {
                 const file = parametroParts[3].split('.')[0];
@@ -97,11 +98,18 @@ const checkNewMedias = async () => {
 
     const currentPlaylist = getPlaylist();
     
-    // Comparação otimizada: verifica tamanho primeiro, depois compara IDs e MD5Hash
-    const hasChanged = currentPlaylist.length !== playlistMedias.length 
+    // Comparação: verifica tamanho, IDs, MD5Hash, arquivo, duração, horário agendado e parâmetros de template
+    const hasChanged = currentPlaylist.length !== playlistMedias.length
       || !currentPlaylist.every((currentMedia, index) => {
         const newMedia = playlistMedias[index];
-        return newMedia && currentMedia.id === newMedia.id && currentMedia.md5Hash === newMedia.md5Hash;
+        if (!newMedia) return false;
+        if (currentMedia.id !== newMedia.id) return false;
+        if (currentMedia.md5Hash !== newMedia.md5Hash) return false;
+        if (currentMedia.arquivo !== newMedia.arquivo) return false;
+        if (currentMedia.duracao !== newMedia.duracao) return false;
+        if (JSON.stringify(currentMedia.periodo) !== JSON.stringify(newMedia.periodo)) return false;
+        if (JSON.stringify(currentMedia.parametros) !== JSON.stringify(newMedia.parametros)) return false;
+        return true;
       });
     
     if (hasChanged) {

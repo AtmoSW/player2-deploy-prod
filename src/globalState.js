@@ -113,8 +113,10 @@ const saveHash = async (newHash) => {
 
   const errorMsg = document.querySelector('#errorMsg');
   if (errorMsg) {
-    if (hashRequest === 401 || hashRequest === 403) {
+    if (hashRequest === 401) {
       errorMsg.innerHTML = 'Hash inválido!';
+    } else if (hashRequest === 403) {
+      errorMsg.innerHTML = 'Máquina bloqueada. Desbloqueie no painel ou contate o suporte.';
     } else if (hashRequest === 500) {
       errorMsg.innerHTML = 'Ocorreu um erro inesperado, tente novamente mais tarde!';
     }
@@ -155,6 +157,26 @@ const getSkipMedia = () => skipMedia;
 
 const setSkipMedia = (bool) => {
   skipMedia = bool;
+};
+
+// Indica se o skip foi causado por erro (arquivo não encontrado, template falhou, etc.)
+// Usado para distinguir de skips intencionais (fora do agendamento, single_play, real_time)
+let skipMediaError = false;
+
+const getSkipMediaError = () => skipMediaError;
+
+const setSkipMediaError = (bool) => {
+  skipMediaError = bool;
+};
+
+// Indica que uma mídia real_time está sendo reproduzida via socket (scheduledPub)
+// O loop da playlist deve aguardar antes de iniciar o próximo item
+let realTimeMediaPlaying = false;
+
+const getRealTimeMediaPlaying = () => realTimeMediaPlaying;
+
+const setRealTimeMediaPlaying = (bool) => {
+  realTimeMediaPlaying = bool;
 };
 
 // Prioritary playlist
@@ -199,10 +221,14 @@ module.exports = {
   setPlaylistIsUpdated,
   getSkipMedia,
   setSkipMedia,
+  getSkipMediaError,
+  setSkipMediaError,
   getPrioritaryPlaylist,
   pushElementPrioritaryPlaylist,
   getRunPrioritaryPlaylist,
   setRunPrioritaryPlaylist,
   getPrioritaryMedia,
   setPrioritaryMedia,
+  getRealTimeMediaPlaying,
+  setRealTimeMediaPlaying,
 };

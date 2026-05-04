@@ -1,7 +1,7 @@
 const axios = require('./axiosConfig');
 const { orderPlaylist, orderMedias } = require('../utils/playlist/orderPlaylist');
 const { insertDataInJson } = require('../utils/playlist/playlistDataConverter');
-const { verifyDate } = require('../utils/verifyDate');
+const { verifyDate, isTodayActive } = require('../utils/verifyDate');
 const { errorLog, infoLog } = require('../utils/loggers');
 const { prioritaryMedias } = require('../utils/playlist/prioritaryMedias');
 const { getConfigKey } = require('../../config/getConfigKey');
@@ -42,7 +42,9 @@ const playlistData = async (hash) => {
 
       const filteredItens = itens.filter((item) => {
         const isDateInRange = verifyDate(item.inicio, item.fim);
-        return isDateInRange && !item.arquivo.includes('.swf') && item.arquivo !== '';
+        const isPeriodActive = verifyDate(item.periodo?.horario_inicio, item.periodo?.horario_fim);
+        const isDayActive = isTodayActive(item.periodo?.dias);
+        return isDateInRange && isPeriodActive && isDayActive && !item.arquivo.includes('.swf') && item.arquivo !== '';
       });
 
       if (conteudo.id_tipo_conteudo === '1' || conteudo.id_tipo_conteudo === '2' || conteudo.id_tipo_conteudo === '3') {

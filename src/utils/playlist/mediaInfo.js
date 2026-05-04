@@ -1,6 +1,12 @@
 const home = require('os').homedir();
 const { getData, serialize } = require('./playlistDataConverter');
 const { errorLog } = require('../loggers');
+const {
+  isSupportedImageExtension,
+  isSupportedVideoExtension,
+  isSupportedTemplateExtension,
+  isSupportedAudioExtension,
+} = require('../mediaExtensions');
 
 exports.mediaInfo = async (item) => {
   let mediaDir;
@@ -8,29 +14,28 @@ exports.mediaInfo = async (item) => {
   const appDir = `${home}/.playerv2`;
   let variables;
   let src;
-  switch (item.type) {
-    case 'jpg':
-    case 'png':
-    case 'jpeg':
-    case 'gif':
-      mediaDir = 'imagens';
-      tag = 'img';
-      src = `${appDir}/${mediaDir}/${item.filename}.${item.type}`;
-      break;
-    case 'zip':
-      mediaDir = 'templates_html5';
-      variables = `${serialize(item.parametros)}&${await getData()}`;
-      src = `${appDir}/${mediaDir}/${item.filename}/index.html?${variables}`;
-      tag = 'iframe';
-      break;
-    case 'mp4':
-      mediaDir = 'videos';
-      tag = 'video';
-      src = `${appDir}/${mediaDir}/${item.filename}.${item.type}`;
-      break;
-    default:
-      errorLog(`UNKNOWN FILE TYPE: ${item.type}`);
-      throw new Error('UNKNOWN FILE TYPE');
+  const type = typeof item?.type === 'string' ? item.type.toLowerCase() : item?.type;
+
+  if (isSupportedImageExtension(type)) {
+    mediaDir = 'imagens';
+    tag = 'img';
+    src = `${appDir}/${mediaDir}/${item.filename}.${type}`;
+  } else if (isSupportedTemplateExtension(type)) {
+    mediaDir = 'templates_html5';
+    variables = `${serialize(item.parametros)}&${await getData()}`;
+    src = `${appDir}/${mediaDir}/${item.filename}/index.html?${variables}`;
+    tag = 'iframe';
+  } else if (isSupportedVideoExtension(type)) {
+    mediaDir = 'videos';
+    tag = 'video';
+    src = `${appDir}/${mediaDir}/${item.filename}.${type}`;
+  } else if (isSupportedAudioExtension(type)) {
+    mediaDir = 'audio';
+    tag = 'audio';
+    src = `${appDir}/${mediaDir}/${item.filename}.${type}`;
+  } else {
+    errorLog(`UNKNOWN FILE TYPE: ${item?.type}`);
+    throw new Error('UNKNOWN FILE TYPE');
   }
 
   const mediaInfoObj = {
