@@ -14,7 +14,7 @@
     "dist": "electron-builder --linux --c.productName=DSPlayer2 && node ./scripts/createLinuxInstaller.js",
     "dist:ubuntu16": "electron-builder --linux --c.productName=DSPlayer2 && python3 ./scripts/createLinuxInstaller.py",
     "dist:mac": "electron-builder --mac",
-    "publish": "build -p always"
+    "publish": "electron-builder -p always"
   },
   "repository": {
     "type": "git",
