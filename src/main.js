@@ -1,5 +1,5 @@
 const {
-  app, BrowserWindow, ipcMain, globalShortcut, shell, powerMonitor, desktopCapturer session,
+  app, BrowserWindow, ipcMain, globalShortcut, shell, powerMonitor, desktopCapturer, session,
 } = require('electron');
 const axios = require('./http/axiosConfig');
 const os = require('os');
@@ -217,15 +217,6 @@ async function createWindow() {
 
   return newWindow;
 }
-
-ipcMain.handle('get-desktop-sources', async () => {
-  const sources = await desktopCapturer.getSources({ types: ['screen'] });
-  return sources.map(source => ({
-    id: source.id,
-    name: source.name,
-    display_id: source.display_id,
-  }));
-});
 
 ipcMain.handle('get-desktop-sources', async () => {
   const sources = await desktopCapturer.getSources({ types: ['screen'] });
