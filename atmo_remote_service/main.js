@@ -48,6 +48,16 @@ serviceAutoLauncher.isEnabled().then((isEnabled) => {
   if (!isEnabled) serviceAutoLauncher.enable();
 }).catch(console.error);
 
+// Enfileira ações de controle (compartilhado entre socket e data channel)
+const enqueueControlAction = (actions) => {
+  if (commandQueue.length > 500) {
+    commandQueue = commandQueue.slice(-50);
+    releaseAllInputs();
+  }
+  commandQueue.push(...actions);
+  processQueueContext();
+};
+
 // Funções de Fila e Segurança do Mouse/Teclado
 const releaseAllInputs = async () => {
   console.log('[RemoteService] Resetando entradas...');
@@ -189,14 +199,9 @@ const initializeSocket = (hash) => {
     updateUIStatus();
   });
 
+  // Fallback via socket (compatibilidade com publicador web)
   socket.on('remote-control-event', (data) => {
-    if (commandQueue.length > 500) {
-      commandQueue = commandQueue.slice(-50);
-      releaseAllInputs();
-    }
-    const actionsToAdd = Array.isArray(data) ? data : [data];
-    commandQueue.push(...actionsToAdd);
-    processQueueContext();
+    enqueueControlAction(Array.isArray(data) ? data : [data]);
   });
 
   socket.on('stop-remote-access', () => {
@@ -304,6 +309,11 @@ const createMainWindow = () => {
     console.log(`[RemoteService] WebRTC reportou estado: ${active ? 'Ativo' : 'Inativo'}`);
     isWebRTCActive = active;
     updateUIStatus();
+  });
+
+  // Eventos de controle vindos do WebRTC Data Channel (desktop client P2P)
+  ipcMain.on('control-event', (_, action) => {
+    enqueueControlAction([action]);
   });
 
   ipcMain.handle('get-desktop-sources', async () => {

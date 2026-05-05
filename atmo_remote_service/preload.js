@@ -10,7 +10,7 @@ const configuration = {
   ],
 };
 
-ipcRenderer.on('start-webrtc', async (event, hash) => {
+ipcRenderer.on('start-webrtc', async (_, hash) => {
   try {
     // Limpeza preventiva de qualquer sessão órfã
     if (peerConnection) {
@@ -51,6 +51,18 @@ ipcRenderer.on('start-webrtc', async (event, hash) => {
       peerConnection.addTrack(track, localStream);
     });
 
+    // Data channel para controle P2P (mouse/teclado direto, sem passar pelo servidor)
+    const controlChannel = peerConnection.createDataChannel('control', { ordered: true });
+    controlChannel.onopen = () => console.log('[DataChannel] Canal de controle P2P aberto');
+    controlChannel.onmessage = (event) => {
+      try {
+        const action = JSON.parse(event.data);
+        ipcRenderer.send('control-event', action);
+      } catch (e) {
+        console.error('[DataChannel] Erro ao parsear evento:', e);
+      }
+    };
+
     peerConnection.onicecandidate = (e) => {
       if (e.candidate) {
         ipcRenderer.send('send-webrtc-ice-candidate', { hash, candidate: e.candidate });
@@ -90,7 +102,7 @@ ipcRenderer.on('start-webrtc', async (event, hash) => {
   }
 });
 
-ipcRenderer.on('webrtc-answer', async (event, answer) => {
+ipcRenderer.on('webrtc-answer', async (_, answer) => {
   if (peerConnection) {
     if (peerConnection.signalingState === 'have-local-offer') {
       try {
@@ -107,18 +119,18 @@ ipcRenderer.on('webrtc-answer', async (event, answer) => {
   }
 });
 
-ipcRenderer.on('webrtc-ice-candidate', async (event, candidate) => {
-  if (peerConnection) {
+ipcRenderer.on('webrtc-ice-candidate', async (_, candidate) => {
+  if (peerConnection && candidate) {
     try {
-      await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+      await peerConnection.addIceCandidate(candidate);
       console.log('[WebRTC] ICE Candidate adicionado.');
     } catch (e) {
-      console.error('[WebRTC] Erro ICE:', e);
+      console.warn('[WebRTC] ICE Candidate ignorado:', e.message);
     }
   }
 });
 
-ipcRenderer.on('stop-webrtc', () => {
+ipcRenderer.on('stop-webrtc', (_) => {
   if (peerConnection) {
     peerConnection.close();
     peerConnection = null;
@@ -129,7 +141,7 @@ ipcRenderer.on('stop-webrtc', () => {
   }
   pendingAnswer = null;
 });
-ipcRenderer.on('update-status', (event, data) => {
+ipcRenderer.on('update-status', (_, data) => {
   console.log('[WebRTC/UI] Atualizando status:', data);
   const socketBadge = document.getElementById('socket-status');
   const socketText = document.getElementById('socket-text');
