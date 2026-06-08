@@ -17,19 +17,85 @@
             <span id="socket-text">Desconectado</span>
         </div>
 
-        <div class="info-box">
-            <span class="label">ID DO DISPOSITIVO</span>
-            <span id="device-hash">Carregando...</span>
+        <!-- Painel principal (visível quando há hash) -->
+        <div id="main-panel">
+            <div class="info-box">
+                <span class="label">ID DO DISPOSITIVO</span>
+                <span id="device-hash">Carregando...</span>
+                <button id="btn-change-hash" class="btn-link">alterar</button>
+            </div>
+
+            <div class="connection-info">
+                <span id="connection-count" class="label">STATUS DA SESSÃO</span>
+                <span id="session-status">Ninguém conectado</span>
+                <div id="remote-warning" class="remote-active">Acesso Remoto em Andamento</div>
+            </div>
         </div>
 
-        <div class="connection-info">
-            <span id="connection-count" class="label">STATUS DA SESSÃO</span>
-            <span id="session-status">Ninguém conectado</span>
-            <div id="remote-warning" class="remote-active">Acesso Remoto em Andamento</div>
+        <!-- Painel de configuração (visível quando não há hash) -->
+        <div id="config-panel" style="display:none;">
+            <div class="config-box">
+                <p class="config-desc">Nenhum ID de dispositivo encontrado. Insira o hash da máquina para ativar o acesso remoto.</p>
+                <div class="input-group">
+                    <label class="label" for="hash-input">HASH DA MÁQUINA</label>
+                    <input id="hash-input" type="text" class="hash-input" placeholder="Ex: abc123def456..." autocomplete="off" spellcheck="false" />
+                </div>
+                <div id="config-error" class="config-error" style="display:none;"></div>
+                <button id="btn-save-hash" class="btn-primary">Salvar e Conectar</button>
+            </div>
         </div>
 
-        <div class="footer">
-            Versão 1.0.0
+        <!-- Painel de configurações de proxy -->
+        <div id="proxy-panel" class="proxy-panel" style="display:none;">
+            <div class="proxy-panel-header">
+                <span class="settings-section-title">Proxy &amp; TURN</span>
+                <button id="btn-proxy-close" class="btn-link">fechar</button>
+            </div>
+            <label class="toggle-row">
+                <span>Ativar proxy HTTP</span>
+                <input id="proxy-enabled" type="checkbox" />
+            </label>
+            <div id="proxy-fields">
+                <div class="proxy-row">
+                    <div class="input-group" style="flex:2">
+                        <label class="label" for="proxy-host">HOST</label>
+                        <input id="proxy-host" type="text" class="hash-input" placeholder="proxy.empresa.com" />
+                    </div>
+                    <div class="input-group" style="flex:1">
+                        <label class="label" for="proxy-port">PORTA</label>
+                        <input id="proxy-port" type="text" class="hash-input" placeholder="8080" />
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label class="label" for="proxy-username">USUÁRIO (opcional)</label>
+                    <input id="proxy-username" type="text" class="hash-input" placeholder="usuario" autocomplete="off" />
+                </div>
+                <div class="input-group">
+                    <label class="label" for="proxy-password">SENHA (opcional)</label>
+                    <input id="proxy-password" type="password" class="hash-input" placeholder="••••••••" autocomplete="off" />
+                </div>
+            </div>
+            <div class="input-group">
+                <label class="label" for="turn-url">TURN SERVER (opcional)</label>
+                <input id="turn-url" type="text" class="hash-input" placeholder="turn:turn.empresa.com:3478" />
+            </div>
+            <div class="proxy-row">
+                <div class="input-group" style="flex:1">
+                    <label class="label">USUÁRIO TURN</label>
+                    <input id="turn-username" type="text" class="hash-input" placeholder="usuario" autocomplete="off" />
+                </div>
+                <div class="input-group" style="flex:1">
+                    <label class="label">CREDENCIAL TURN</label>
+                    <input id="turn-credential" type="password" class="hash-input" placeholder="••••••••" autocomplete="off" />
+                </div>
+            </div>
+            <div id="proxy-error" class="config-error" style="display:none;"></div>
+            <button id="btn-proxy-save" class="btn-primary">Salvar</button>
+        </div>
+
+        <div class="footer-row">
+            <span class="footer">Versão 1.0.0</span>
+            <button id="btn-open-proxy" class="btn-link">⚙ Proxy / TURN</button>
         </div>
     </div>
     <script src="preload.js"></script>
