@@ -35,3 +35,39 @@ jobs:
         run: |
           cd ${{ matrix.package_root }}
           npm run publish
+
+      # ── ATMO Remote Service: build nativo por runner + upload p/ DO Spaces ──
+      - name: Install remote-service deps
+        shell: bash
+        run: |
+          cd atmo_remote_service
+          npm install
+
+      - name: Build remote-service (Linux AppImage)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          cd atmo_remote_service
+          npx electron-builder --linux -p never
+
+      - name: Build remote-service (Windows NSIS)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          cd atmo_remote_service
+          npx electron-builder --win -p never
+
+      - name: Upload remote-service to DO Spaces (latest)
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.DO_SPACES_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.DO_SPACES_SECRET }}
+        run: |
+          aws s3 sync atmo_remote_service/dist s3://publisherdev/remote-service/latest/ \
+            --endpoint-url https://nyc3.digitaloceanspaces.com \
+            --acl public-read \
+            --exclude "*" \
+            --include "*.AppImage" \
+            --include "*.exe" \
+            --include "*.yml" \
+            --include "*.blockmap"

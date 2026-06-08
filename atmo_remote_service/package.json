@@ -25,6 +25,13 @@
   "build": {
     "appId": "com.atmo.remoteservice",
     "productName": "ATMO Remote Service",
+    "artifactName": "atmo-remote-service-${version}.${ext}",
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://publisherdev.nyc3.cdn.digitaloceanspaces.com/remote-service/latest"
+      }
+    ],
     "mac": {
       "target": "dmg"
     },
@@ -35,8 +42,10 @@
       "target": "AppImage"
     },
     "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "allowToChangeInstallationDirectory": false
     }
   }
 }

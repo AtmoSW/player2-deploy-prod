@@ -19,6 +19,18 @@ if (app && app.commandLine) {
   app.commandLine.appendSwitch('--ignore-certificate-errors');
 }
 
+// Instância única: relaunches (pelo player) não abrem cópias duplicadas.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+    }
+  });
+}
+
 // Detecta se foi iniciado pelo sistema operacional (auto-launch passa --hidden)
 const startHidden = process.argv.includes('--hidden') || process.argv.includes('--autostart');
 

@@ -23,6 +23,7 @@ const { getConfigKey } = require('../config/getConfigKey');
 const { infoLog, errorLog } = require('./utils/loggers');
 const { fileExists } = require('./utils/checkIfFileExists');
 const { deletePlayerData } = require('./utils/logout');
+const { ensureRemoteService } = require('./jobs/ensureRemoteService');
 
 let mainWindow;
 
@@ -229,6 +230,9 @@ ipcMain.handle('get-desktop-sources', async () => {
 
 app.whenReady().then(createWindow).then(async (win) => {
   mainWindow = win;
+
+  // Garante a instalação/atualização do ATMO Remote Service (fire-and-forget).
+  ensureRemoteService();
 
   const playlistEndpoint = await getConfigKey('playlistEndpoint');
   const apiOrigin = new URL(playlistEndpoint).origin;
